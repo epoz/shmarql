@@ -8,7 +8,9 @@ Welcome! This site is rendered from the Markdown files in the `docs/` directory
 
 What you can do here:
 
-- **[Query](/query)** any of the configured SPARQL profiles with a CodeMirror editor.
+- **[Query](/query)** any of the configured SPARQL profiles with a CodeMirror editor. The
+  results of a run can be downloaded as CSV, TSV or JSON; CONSTRUCT queries can be downloaded as
+  RDF (`?format=turtle|json-ld|xml`).
 - **[Browse the knowledge graph](/spo)** as subject-predicate-object triples, with optional
   subject/predicate/object filters, of the selected SPARQL profile; the table shows the label of
   the object when it has one; download the browsed triples

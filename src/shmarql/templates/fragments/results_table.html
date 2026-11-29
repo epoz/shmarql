@@ -41,9 +41,10 @@
     </thead>
     <tbody>
     {%- for row in results.results.bindings %}
+        {%- set labels = row.get("labels") or ([row.get("label")] if row.get("label") else []) %}
         <tr>
             <td class="rownum">{{ loop.index }}</td>
-            {%- for v in columns %}<td>{{ cell(row.get(v), v) }}{% if v == "o" and row.get("label") %}<br />{{ cell(row.get("label"), "label") }}{% endif %}</td>{%- endfor %}
+            {%- for v in columns %}<td>{{ cell(row.get(v), v) }}{% if v == "o" %}{% for label in labels %}<br />{{ cell(label, "label") }}{% endfor %}{% endif %}</td>{%- endfor %}
         </tr>
     {%- endfor %}
     </tbody>

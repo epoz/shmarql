@@ -68,6 +68,11 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 }
 .button-primary:hover { background: var(--accent-dark); }
 .button-primary:disabled { opacity: 0.6; cursor: progress; }
+.button-secondary {
+    display: inline-block; background: #fff; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px;
+    padding: 0.45rem 1.1rem; font-size: 0.95rem; font-weight: 600; cursor: pointer; text-decoration: none;
+}
+.button-secondary:hover { background: #e7ecf8; text-decoration: none; }
 .badge { background: #e7ecf8; color: var(--accent); border-radius: 3px; padding: 0 0.4em; font-size: 0.8em; }
 .notice { background: #fff7e0; border: 1px solid #f0d58a; padding: 0.6rem 0.9rem; border-radius: 4px; }
 .error-message { font-size: 1.1rem; }
@@ -217,6 +222,7 @@ table.sparql-results tbody tr:nth-child(even) { background: #fafbfc; }
 
 /* --- graph browser (/spo) ------------------------------------------------------------------ */
 .spo-page .profile-picker { margin-bottom: 1.2rem; }
+.spo-actions { margin-top: 1.5rem; }
 .spo-form { display: flex; gap: 0.8rem; flex-wrap: wrap; align-items: center; margin-bottom: 1.2rem; }
 .spo-form label { font-weight: 600; }
 .spo-form input[type="text"] {

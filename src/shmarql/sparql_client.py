@@ -26,6 +26,7 @@ GRAPH_ACCEPT = ", ".join(
     ]
 )
 RESULTS_JSON = "application/sparql-results+json"
+RESULTS_ACCEPT = f"{RESULTS_JSON}, application/json;q=0.9"
 
 _RDF_FORMATS = {
     "text/turtle": "turtle",
@@ -151,7 +152,7 @@ class SparqlClient:
             cached = await self.cache.get(key)
         if cached is not None:
             return json.loads(cached)
-        response = await self._post_query(profile, query, f"{RESULTS_JSON}, application/json;q=0.9")
+        response = await self._post_query(profile, query, RESULTS_ACCEPT)
         try:
             result = json.loads(response.content)
         except ValueError as exc:
@@ -159,6 +160,18 @@ class SparqlClient:
         if self.cache is not None:
             await self.cache.set(key, json.dumps(result), ttl=self.cache.ttl)
         return result
+
+    async def select_response(
+        self, profile: Profile, query: str, accept: str | None = None
+    ) -> tuple[bytes, str]:
+        """Run a SELECT/ASK query and return the raw response body and content type.
+
+        Unlike :meth:`select`, the body is neither parsed nor served from the cache; ``accept``
+        selects the serialization of the results (SPARQL JSON results by default).
+        """
+        response = await self._post_query(profile, query, accept or RESULTS_ACCEPT)
+        content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
+        return response.content, content_type
 
     async def bindings(self, profile: Profile, query: str) -> list[dict[str, Any]]:
         return (await self.select(profile, query)).get("results", {}).get("bindings", [])

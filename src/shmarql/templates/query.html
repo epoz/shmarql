@@ -48,7 +48,7 @@
 {% block scripts %}
     <script id="profiles-data" type="application/json">{{ profiles|tojson }}</script>
     <script>
-        window.SHMARQL_I18N = {{ {"running": _('query.running'), "rows": _('query.rows'), "as_subject": _('spo.as_subject'), "as_predicate": _('spo.as_predicate'), "as_object": _('spo.as_object')}|tojson }};
+        window.SHMARQL_I18N = {{ {"running": _('query.running'), "rows": _('query.rows'), "as_subject": _('spo.as_subject'), "as_predicate": _('spo.as_predicate'), "as_object": _('spo.as_object'), "download": _('download.label')}|tojson }};
     </script>
     <script id="shmarql-namespaces" type="application/json">{{ namespaces|tojson }}</script>
     <script src="/static/codemirror/codemirror.js"></script>

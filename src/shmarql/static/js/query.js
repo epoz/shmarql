@@ -9,7 +9,19 @@
       as_subject: "Show as subject",
       as_predicate: "Show as predicate",
       as_object: "Show as object",
+      download: "Download as:",
     };
+  // RDF results (CONSTRUCT queries) offer the same downloads as the /spo graph browser.
+  const RDF_DOWNLOADS = [
+    { key: "turtle", name: "Turtle" },
+    { key: "json-ld", name: "JSON-LD" },
+    { key: "xml", name: "RDF/XML" },
+  ];
+  const RESULTS_DOWNLOADS = [
+    { key: "csv", name: "CSV" },
+    { key: "tsv", name: "TSV" },
+    { key: "json", name: "JSON" },
+  ];
   const profiles = JSON.parse(document.getElementById("profiles-data").textContent || "[]");
   const namespacesScript = document.getElementById("shmarql-namespaces");
   const namespaces = namespacesScript ? JSON.parse(namespacesScript.textContent || "{}") : {};
@@ -21,6 +33,7 @@
   const statusEl = document.getElementById("query-status");
   const resultsEl = document.getElementById("query-results");
   const runButton = document.getElementById("run-query");
+  let downloadsEl = null;
 
   // ---------------------------------------------------------------- editor
   const editor = SHmarqlSparqlEditor.create(document.getElementById("query-editor"), {
@@ -175,6 +188,48 @@
     resultsEl.replaceChildren(p);
   }
 
+  function downloadHref(format) {
+    const params = new URLSearchParams({ query: editor.getValue(), format });
+    if (selected) params.set("profile", selected.key);
+    return "/query?" + params.toString();
+  }
+
+  function renderDownloads(formats) {
+    if (downloadsEl) {
+      downloadsEl.remove();
+      downloadsEl = null;
+    }
+    const block = document.createElement("div");
+    block.className = "ldview";
+    const formatsEl = document.createElement("div");
+    formatsEl.className = "formats";
+    const row = document.createElement("div");
+    row.className = "formats-row";
+    const label = document.createElement("div");
+    label.className = "formats-label";
+    label.textContent = i18n.download;
+    const buttons = document.createElement("div");
+    buttons.className = "formats-buttons";
+    formats.forEach((format) => {
+      const link = document.createElement("a");
+      link.href = downloadHref(format.key);
+      link.textContent = format.name;
+      buttons.appendChild(link);
+    });
+    row.appendChild(label);
+    row.appendChild(buttons);
+    formatsEl.appendChild(row);
+    block.appendChild(formatsEl);
+    downloadsEl = block;
+    resultsEl.appendChild(block);
+  }
+
+  function isRdfResult(contentType) {
+    return /(?:^|[;/])\s*(?:[a-z+\-.]+\/)?(?:turtle|rdf\+xml|ld\+json|n-triples|trig|n-quads)(?:[;\s]|$)/i.test(
+      contentType
+    );
+  }
+
   async function runQuery() {
     const query = editor.getValue();
     updateUrl();
@@ -206,6 +261,7 @@
         } else if (json.head) {
           renderSelect(json);
           statusEl.textContent += " · " + seconds + "s";
+          renderDownloads(RESULTS_DOWNLOADS);
         } else {
           statusEl.textContent = seconds + "s";
           renderText(JSON.stringify(json, null, 2));
@@ -213,6 +269,9 @@
       } else {
         statusEl.textContent = seconds + "s";
         renderText(text);
+        if (isRdfResult(contentType)) {
+          renderDownloads(RDF_DOWNLOADS);
+        }
       }
     } catch (err) {
       statusEl.textContent = "";

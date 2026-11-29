@@ -1,3 +1,6 @@
+import re
+from urllib.parse import parse_qsl
+
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS
 
@@ -119,6 +122,32 @@ def test_spo_page_renders_the_download_formats(client):
     # the data comes from the selected SPARQL profile, like on the entity viewer
     assert "data from SPARQL profile:" in r.text
     assert f'href="/query?profile={profile_key(MAIN_ENDPOINT)}"' in r.text
+
+
+def test_spo_page_links_share_the_browsed_query(client):
+    # above the download formats: a link that shares the browsed spo+label query in the query editor
+    r = spo(client, s=REMBRANDT)
+    assert r.status_code == 200
+    assert "Share as SPARQL query" in r.text
+    match = re.search(r'href="(/query\?query=[^"]+)"', r.text)
+    assert match
+    query = dict(parse_qsl(match.group(1).split("?", 1)[1].replace("&amp;", "&")))
+    assert query["query"].startswith("SELECT ?s ?p ?o ?label")
+    # the browsed subject filter is part of the shared query
+    assert f"FILTER(?s = <{REMBRANDT}>)" in query["query"]
+    assert query["profile"] == profile_key(MAIN_ENDPOINT)
+
+
+def test_spo_page_rolls_up_labels_for_the_same_spo(client):
+    # several labels for one s/p/o combination: a single row, labels one per line in the o column
+    r = spo(client, o=REMBRANDT, p="http://schema.org/creator")
+    assert r.status_code == 200
+    # the (nightwatch, creator, rembrandt) triple carries two labels: one row, not two
+    assert r.text.count("<tr>") == 2  # the header row and the single merged data row
+    row = r.text.split("</tr>")[1]
+    # both labels are rendered together, one per line in the object column
+    assert row.count("<br />") == 2
+    assert row.index("Rembrandt") < row.index("Rembrandt van Rijn")
 
 
 def test_spo_download_links_keep_the_browsed_filters(client):

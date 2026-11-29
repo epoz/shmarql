@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import logging
 import re
 from collections.abc import Sequence
@@ -10,6 +12,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from rdflib import BNode, Graph, Literal, URIRef
+from rdflib.plugins.sparql import prepareQuery
 
 from ..config import Settings
 from ..entity.i18n import preferred_language
@@ -18,7 +21,8 @@ from ..entity.settings import DEFAULT_LABEL_PREDICATES
 from ..entity.source import EntitySource, ResourceNotFound
 from ..entity.uri_utils import shorten_uri
 from ..entity.view import build_entity_view
-from ..sparql_client import SparqlError
+from ..profiles import Profile
+from ..sparql_client import RESULTS_JSON, SparqlError
 from ..web import AppState, get_state, render
 from .auth import authenticated, login_redirect, site_login_required
 
@@ -30,6 +34,27 @@ DEFAULT_QUERY = "SELECT * WHERE {\n  ?s ?p ?o .\n}\nLIMIT 10\n"
 
 # The positions of a subject-predicate-object triple, as used by the graph browser.
 SPO_POSITIONS = ("s", "p", "o")
+
+# Download options for query results: CSV, TSV and the raw SPARQL JSON results; RDF serializations
+# for CONSTRUCT queries, as on the /spo graph browser.
+RESULTS_DOWNLOAD_FORMATS: tuple[tuple[str, str], ...] = (
+    ("csv", "CSV"),
+    ("tsv", "TSV"),
+    ("json", "JSON"),
+)
+RDF_DOWNLOAD_FORMATS: tuple[tuple[str, str], ...] = (
+    ("turtle", "Turtle"),
+    ("json-ld", "JSON-LD"),
+    ("xml", "RDF/XML"),
+)
+_DOWNLOAD_FILENAMES: dict[str, str] = {
+    "csv": "sparql-results.csv",
+    "tsv": "sparql-results.tsv",
+    "json": "sparql-results.json",
+    "turtle": "sparql-results.ttl",
+    "json-ld": "sparql-results.jsonld",
+    "xml": "sparql-results.rdf",
+}
 
 
 def _sparql_term(value: str) -> str | None:
@@ -74,6 +99,41 @@ def build_spo_query(
     return "\n".join(lines) + "\n"
 
 
+def _term_key(binding: dict | None) -> tuple[str, str, str]:
+    """A hashable identity for one SPARQL term binding: type, value and language."""
+    binding = binding or {}
+    return (
+        str(binding.get("type") or ""),
+        str(binding.get("value") or ""),
+        str(binding.get("xml:lang") or ""),
+    )
+
+
+def _merge_spo_rows(results: dict) -> list[dict]:
+    """Collapse browse result rows onto the unique (s, p, o) triples they carry.
+
+    The browse query OPTIONAL-joins one variable per label predicate, so a single (s, p, o) can be
+    bound to several labels. The labels are rolled up into a single row that lists them one per line
+    in the object column, instead of repeating the triple once per label.
+    """
+    bindings = ((results or {}).get("results") or {}).get("bindings") or []
+    groups: dict[tuple, list[dict]] = {}
+    order: list[tuple] = []
+    for row in bindings:
+        key = (_term_key(row.get("s")), _term_key(row.get("p")), _term_key(row.get("o")))
+        group = groups.setdefault(key, [])
+        if not group:
+            order.append(key)
+        group.append(row)
+    rows: list[dict] = []
+    for key in order:
+        group = groups[key]
+        row = dict(group[0])
+        row["labels"] = [r["label"] for r in group if r.get("label")]
+        rows.append(row)
+    return rows
+
+
 def _results_graph(results: dict) -> Graph:
     """Collect the ``?s ?p ?o`` triples of a SPARQL SELECT result into an RDF graph."""
     graph = Graph()
@@ -104,6 +164,87 @@ def _bind_namespaces(graph: Graph, namespaces: dict[str, str] | None) -> Graph:
     for prefix, namespace in (namespaces or {}).items():
         graph.bind(str(prefix), URIRef(str(namespace)), replace=True)
     return graph
+
+
+def _query_kind(query: str) -> str:
+    """Classify a SPARQL query: ``construct``, ``ask`` or ``select`` (the operation to run)."""
+    try:
+        algebra = prepareQuery(query).algebra
+    except Exception:
+        # A query that cannot be parsed here fails when it runs anyway; treat it as a select.
+        return "select"
+    name = str(getattr(algebra, "name", None) or "")
+    if name in ("ConstructQuery", "DescribeQuery"):
+        return "construct"
+    if name == "AskQuery":
+        return "ask"
+    return "select"
+
+
+def _download_formats(kind: str) -> tuple[tuple[str, str], ...]:
+    """The download options offered for the result of a query of this kind."""
+    if kind == "construct":
+        # The same options as on the /spo graph browser: serialize the result graph.
+        return RDF_DOWNLOAD_FORMATS
+    if kind == "ask":
+        # An ask only answers a boolean; the raw JSON results carry it.
+        return (("json", "JSON"),)
+    return RESULTS_DOWNLOAD_FORMATS
+
+
+def _serialize_query_results(results: dict, fmt: str) -> str:
+    """Serialize the bindings of a SPARQL JSON result as CSV or TSV (comma- or tab-separated)."""
+    variables = list((results.get("head") or {}).get("vars") or [])
+    bindings = ((results.get("results") or {}).get("bindings")) or []
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter="," if fmt == "csv" else "\t", lineterminator="\n")
+    writer.writerow(variables)
+    for row in bindings:
+        writer.writerow(
+            [
+                "" if not (cell := row.get(var)) else str(cell.get("value") or "")
+                for var in variables
+            ]
+        )
+    return buffer.getvalue()
+
+
+async def _query_download(
+    request: Request, query: str, profile: Profile, fmt: str
+) -> Response | None:
+    """Download the result of ``query`` in the requested format; ``None`` when not offered."""
+    state = get_state(request)
+    if profile is None:
+        return Response("No SPARQL profile configured", status_code=404)
+    kind = _query_kind(query)
+    offered = {key for key, _name in _download_formats(kind)}
+    if fmt not in offered:
+        return None
+    filename = _DOWNLOAD_FILENAMES[fmt]
+
+    def _download(content: bytes | str, content_type: str) -> Response:
+        return Response(
+            content,
+            media_type=None,
+            headers={
+                "content-type": content_type,
+                "content-disposition": f'attachment; filename="{filename}"',
+            },
+        )
+
+    if kind == "construct":
+        graph = await state.client.construct(profile, query)
+        content, content_type = serialize(graph, negotiate(fmt, None))
+        return _download(content, content_type)
+    if fmt == "json":
+        content, content_type = await state.client.select_response(profile, query)
+        return _download(content, content_type or f"{RESULTS_JSON}")
+    results = await state.client.select(profile, query)
+    content = _serialize_query_results(results, fmt)
+    content_type = (
+        "text/csv; charset=utf-8" if fmt == "csv" else "text/tab-separated-values; charset=utf-8"
+    )
+    return _download(content, content_type)
 
 
 async def _ask_entity_exists(state: AppState, iri: str) -> bool:
@@ -182,12 +323,19 @@ async def query_page(
     request: Request,
     query: str = Query(DEFAULT_QUERY),
     profile: str = Query(""),
+    format: str = Query(""),  # noqa: A002 - mirrors ldview's ?format= parameter
 ):
     if site_login_required(request) and not authenticated(request):
         return login_redirect()
     state = get_state(request)
     selected = state.registry.get(profile) or state.registry.default
     display = state.display_for(selected) if selected is not None else None
+    if format:
+        # A download of the results of the query: RDF for CONSTRUCT queries, CSV/TSV/JSON for
+        # SELECT (the same options as on the /spo graph browser for CONSTRUCT queries).
+        download = await _query_download(request, query, selected, format)
+        if download is not None:
+            return download
     return render(
         request,
         "query.html",
@@ -305,11 +453,14 @@ async def spo_page(
         content, content_type = serialize(graph, rdf_format)
         return Response(content, media_type=None, headers={"content-type": content_type})
 
+    merged = dict(results) if results else {}
+    merged["results"] = {"bindings": _merge_spo_rows(results)}
     return render(
         request,
         "spo.html",
         {
-            "results": results,
+            # The browsed rows are merged onto the unique (s, p, o) triples, with the labels rolled up.
+            "results": merged,
             "shorten": lambda uri: shorten_uri(uri, display.namespaces),
             "entity_href": lambda uri: state.entity_href(uri, target),
             "spo_href": lambda position, value: state.spo_href(position, value, target),
@@ -323,6 +474,8 @@ async def spo_page(
                 (name, "/spo?" + urlencode({**request.query_params, "format": key}))
                 for key, name in (("turtle", "Turtle"), ("json-ld", "JSON-LD"), ("xml", "RDF/XML"))
             ],
+            # Link that hands the browsed spo+label query to the query editor for finetuning.
+            "share_query_href": state.query_href(query, target),
         },
     )
 

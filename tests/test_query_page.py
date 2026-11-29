@@ -110,3 +110,105 @@ def test_static_assets_are_served(client):
         "/static/lodeon/scripts/runtime.js",
     ):
         assert client.get(path).status_code == 200, path
+
+
+# -- Query downloads ---------------------------------------------------------------------------
+def test_query_download_as_csv(client, endpoint):
+    # a SELECT query downloads as comma-separated values with a header row of variable names
+    r = client.get(
+        "/query", params={"query": "SELECT ?s ?p ?o WHERE { ?s ?p ?o } LIMIT 2", "format": "csv"}
+    )
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/csv")
+    assert 'attachment; filename="sparql-results.csv"' in r.headers["content-disposition"]
+    lines = r.text.splitlines()
+    assert lines[0] == "s,p,o"
+    assert len(lines) == 3  # the header row and the two solution rows
+
+
+def test_query_download_as_tsv(client, endpoint):
+    # a TSV download is tab-separated like the CSV download, with the same header row
+    r = client.get(
+        "/query", params={"query": "SELECT ?s ?p ?o WHERE { ?s ?p ?o } LIMIT 2", "format": "tsv"}
+    )
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/tab-separated-values")
+    assert r.text.splitlines()[0] == "s\tp\to"
+
+
+def test_query_download_as_json(client, endpoint):
+    # the JSON download is the raw SPARQL JSON results
+    r = client.get(
+        "/query", params={"query": "SELECT ?s ?p ?o WHERE { ?s ?p ?o } LIMIT 2", "format": "json"}
+    )
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/sparql-results+json")
+    assert r.json()["head"]["vars"] == ["s", "p", "o"]
+    assert len(r.json()["results"]["bindings"]) == 2
+
+
+def test_query_download_as_json_of_an_ask_query(client):
+    # an ask only offers the JSON download: the raw results carry the boolean answer
+    r = client.get("/query", params={"query": "ASK { ?s ?p ?o }", "format": "json"})
+    assert r.status_code == 200
+    assert r.json()["boolean"] is True
+
+
+def test_query_download_as_turtle_of_a_construct_query(client, endpoint):
+    # a CONSTRUCT query downloads as RDF, like the /spo graph browser
+    r = client.get(
+        "/query",
+        params={"query": "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o } LIMIT 3", "format": "turtle"},
+    )
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/turtle")
+    assert 'attachment; filename="sparql-results.ttl"' in r.headers["content-disposition"]
+    assert "@prefix" in r.text or "<" in r.text
+
+
+def test_query_download_as_json_ld_of_a_construct_query(client, endpoint):
+    r = client.get(
+        "/query",
+        params={"query": "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o } LIMIT 3", "format": "json-ld"},
+    )
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/ld+json")
+
+
+def test_query_download_as_rdf_xml_of_a_construct_query(client, endpoint):
+    r = client.get(
+        "/query",
+        params={"query": "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o } LIMIT 3", "format": "xml"},
+    )
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/rdf+xml")
+
+
+def test_query_download_as_rdf_of_a_select_query_renders_the_page(client):
+    # RDF downloads are offered for CONSTRUCT queries only; a SELECT result falls back to the page
+    r = client.get(
+        "/query", params={"query": "SELECT * WHERE { ?s ?p ?o } LIMIT 1", "format": "turtle"}
+    )
+    assert r.status_code == 200
+    assert '<textarea id="query-editor"' in r.text
+
+
+def test_query_download_as_unknown_format_renders_the_page(client):
+    r = client.get(
+        "/query", params={"query": "SELECT * WHERE { ?s ?p ?o } LIMIT 1", "format": "doesnotexist"}
+    )
+    assert r.status_code == 200
+    assert '<textarea id="query-editor"' in r.text
+
+
+def test_query_download_formats_depending_on_the_query(client):
+    # CONSTRUCT queries offer the RDF downloads of the /spo graph browser; SELECT/ASK the results
+    from shmarql.routes.pages import _download_formats, _query_kind
+
+    assert _query_kind("CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }") == "construct"
+    assert _query_kind("DESCRIBE <http://example.org/rembrandt> WHERE { ?s ?p ?o }") == "construct"
+    assert _query_kind("SELECT * WHERE { ?s ?p ?o }") == "select"
+    assert _query_kind("ASK { ?s ?p ?o }") == "ask"
+    assert {key for key, _name in _download_formats("construct")} == {"turtle", "json-ld", "xml"}
+    assert {key for key, _name in _download_formats("select")} == {"csv", "tsv", "json"}
+    assert {key for key, _name in _download_formats("ask")} == {"json"}

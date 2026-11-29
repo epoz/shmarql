@@ -1,3 +1,11 @@
+# 2026-11-29
+
+## Added
+
+- The query page (`/query`) now offers a **Download** option on the results of a run: CSV,
+  TSV or JSON (`?format=csv|tsv|json`); a CONSTRUCT query offers the RDF downloads of the graph
+  browser (`?format=turtle|json-ld|xml`).
+
 # 2026-11-27
 
 ## Changed

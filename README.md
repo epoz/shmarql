@@ -8,7 +8,9 @@ Documentation here: https://shmarql.com/
   file. Each profile is keyed by a hash of its address and served at
   `/sparql/<key>`; one profile is also the default `/sparql` endpoint.
 - **Query page** (`/query`) with a [CodeMirror](https://codemirror.net/5/) SPARQL
-  editor and an autocomplete text box to pick the profile to query.
+  editor and an autocomplete text box to pick the profile to query. The results of a run can
+  be downloaded as CSV, TSV or JSON (`?format=csv|tsv|json`); CONSTRUCT queries offer the RDF
+  downloads of the graph browser (`?format=turtle|json-ld|xml`).
 - **Graph browser** (`/spo?s=…&p=…&o=…`): browse the knowledge graph as one table of
   subject-predicate-object triples, with an optional filter per position, the label of the
   object when it has one, and an autocomplete text box to pick the profile to browse. Like the
@@ -174,7 +176,8 @@ Like ldview it shows:
 - **inverse relations**, also through one or two intermediate blank nodes, with a
   link to the query editor when there are more than `max_inverse_subjects`;
 - RDF downloads: `?format=turtle|json-ld|xml|nt` or an RDF `Accept` header; on the graph
-  browser (`/spo`) this downloads the browsed triples.
+  browser (`/spo`) this downloads the browsed triples, and on the query page (`/query`) the
+  result of a CONSTRUCT query is serialized in the requested RDF format.
 
 The CONSTRUCT query falls back to simpler queries for endpoints that can't run it.
 
