@@ -211,6 +211,7 @@ def build_elements(
                 if isinstance(obj, Literal):
                     obj_id = "lit-" + _digest(subject_id, pred, obj.n3())
                     data = _literal_data(obj, pred, settings)
+                    data["origin"] = id_uri  # whose neighbourhood brought it
                     obj_is_blank = False
                 elif is_blank_like(obj, settings):
                     obj_id = "bn-" + _digest(str(obj))

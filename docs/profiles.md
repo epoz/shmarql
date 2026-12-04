@@ -90,6 +90,7 @@ The **Graph** tab of the entity page draws the entity's neighbourhood from
 | `graph_max_nodes` | `200` | Nodes per response, i.e. per expansion |
 | `graph_max_total_nodes` | `1000` | Nodes in the browser across all expansions; past this, expanding stops until **Reset** |
 | `graph_literal_max_length` | `60` | Longer literal values are shortened in the node label |
+| `graph_edge_labels` | `hover` | Property names on edges: `hover` (the hovered or selected node's edges only) or `always` |
 | `graph_styles` | built-in DDB-EDM styles | YAML file with node colours and legend labels (below); relative to the profiles file |
 
 ```yaml

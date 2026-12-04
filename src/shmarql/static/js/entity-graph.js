@@ -67,12 +67,15 @@
             'width': 1.2, 'curve-style': 'bezier',
             'line-color': '#b8c0cc', 'target-arrow-color': '#b8c0cc',
             'target-arrow-shape': 'triangle', 'arrow-scale': 0.8,
-            'label': 'data(label)', 'font-size': 8, 'color': '#667085',
+            'label': '', 'font-size': 8, 'color': '#667085',
             'text-rotation': 'autorotate',
             'text-background-color': '#ffffff', 'text-background-opacity': 0.8,
             'text-background-padding': 1
         } },
         { selector: 'edge[view = "collapsed"], edge[?via_blank]', style: { 'line-style': 'dashed' } },
+        { selector: 'edge.show-label', style: { 'label': 'data(label)' } },
+        // hovering a node fades everything but the node and its direct neighbours
+        { selector: '.faded', style: { 'opacity': 0.15 } },
         { selector: '.hidden', style: { 'display': 'none' } }
     ];
 
@@ -89,6 +92,12 @@
     var statusLine = view.querySelector('.entity-graph-status');
     var showBlank = document.getElementById('graph-show-blank');
     var showLiterals = document.getElementById('graph-show-literals');
+    var showAllLiterals = document.getElementById('graph-show-all-literals');
+    var tidyButton = document.getElementById('graph-tidy');
+    var exportButton = document.getElementById('graph-export');
+    var edgeLabelsAlways = view.dataset.edgeLabels === 'always';
+    var hoveredNode = null;
+    var selectedNode = null;
     var fitButton = document.getElementById('graph-fit');
     var resetButton = document.getElementById('graph-reset');
     var maxTotalNodes = parseInt(view.dataset.maxTotalNodes, 10) || 1000;
@@ -267,6 +276,25 @@
         fanOut(bubble, nodes, outward, b);
     }
 
+    // A literal brought by the page's own entity (not by an expansion).
+    function fromPageEntity(node) {
+        return !initialData || node.data('origin') === initialData.centre;
+    }
+
+    // Edge labels: on every edge, or only on the hovered and the selected node's edges.
+    function refreshEdgeLabels() {
+        cy.batch(function () {
+            if (edgeLabelsAlways) {
+                cy.edges().addClass('show-label');
+                return;
+            }
+            cy.edges().removeClass('show-label');
+            [hoveredNode, selectedNode].forEach(function (node) {
+                if (node && !node.removed()) node.connectedEdges().addClass('show-label');
+            });
+        });
+    }
+
     function isExpandable(node) {
         if (node.hasClass('loading')) return false;
         if (node.data('kind') === 'uri') return !expanded[node.id()] && !!node.data('graph_href');
@@ -283,11 +311,12 @@
         refreshExpandable();
         var blank = showBlank.checked;
         var literals = showLiterals.checked;
+        var allLiterals = showAllLiterals.checked;
         cy.batch(function () {
             cy.nodes().forEach(function (node) {
                 var kind = node.data('kind');
                 var hide = (kind === 'blank' && !blank && !node.data('leaf')) ||
-                    (kind === 'literal' && !literals);
+                    (kind === 'literal' && (!literals || (!allLiterals && !fromPageEntity(node))));
                 node.toggleClass('hidden', hide);
             });
             cy.edges().forEach(function (edge) {
@@ -303,6 +332,7 @@
             });
         });
         renderLegend();
+        refreshEdgeLabels();
     }
 
     // -- the legend: only what is on screen ----------------------------------------------------
@@ -359,9 +389,10 @@
         });
     }
 
-    function runLayout() {
+    function runLayout(animate) {
         cy.elements().not('.hidden').layout({
-            name: 'cose', animate: false, randomize: false, fit: true, padding: 30,
+            name: 'cose', animate: !!animate, animationDuration: 400,
+            randomize: false, fit: true, padding: 30,
             nodeRepulsion: function () { return 9000; },
             idealEdgeLength: function () { return 90; }
         }).run();
@@ -508,13 +539,29 @@
             });
             cy.on('mouseover', 'node', function (event) {
                 var node = event.target;
+                hoveredNode = node;
+                cy.elements().not(node.closedNeighborhood()).addClass('faded');
+                refreshEdgeLabels();
                 if (!node.hasClass('expandable')) return;
                 node.addClass('hover');
                 canvas.style.cursor = 'pointer';
             });
             cy.on('mouseout', 'node', function (event) {
+                hoveredNode = null;
+                cy.elements().removeClass('faded');
+                refreshEdgeLabels();
                 event.target.removeClass('hover');
                 canvas.style.cursor = '';
+            });
+            cy.on('mouseover', 'edge', function (event) { event.target.addClass('show-label'); });
+            cy.on('mouseout', 'edge', function () { refreshEdgeLabels(); });
+            cy.on('select', 'node', function (event) {
+                selectedNode = event.target;
+                refreshEdgeLabels();
+            });
+            cy.on('unselect', 'node', function () {
+                selectedNode = null;
+                refreshEdgeLabels();
             });
             limitStatus(data);
         }).catch(function (error) {
@@ -544,7 +591,20 @@
     tabs.forEach(function (tab) {
         tab.addEventListener('click', function () { showView(tab.dataset.view, true); });
     });
-    [showBlank, showLiterals].forEach(function (box) {
+    tidyButton.addEventListener('click', function () { if (cy) runLayout(true); });
+    // 4. export: the whole graph as a PNG at twice the screen resolution
+    exportButton.addEventListener('click', function () {
+        if (!cy) return;
+        var centre = initialData ? cy.getElementById(initialData.centre) : cy.collection();
+        var name = (centre.nonempty() && centre.data('label')) || 'graph';
+        var link = document.createElement('a');
+        link.href = cy.png({ full: true, scale: 2, bg: '#ffffff', output: 'base64uri' });
+        link.download = name.replace(/[^\w\-]+/g, '_').slice(0, 60) + '-graph.png';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    });
+    [showBlank, showLiterals, showAllLiterals].forEach(function (box) {
         box.addEventListener('change', function () {
             if (!cy) return;
             applyFilters();

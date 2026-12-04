@@ -27,6 +27,10 @@
   cursor; literals, blank nodes and expanded nodes have none.
   An expanded node glides outward, away from the page's entity, and its new neighbours fan
   out around it on the far side; the nodes already on screen keep their place.
+  Edge labels show only for the hovered or selected node (`graph_edge_labels: always` shows
+  them all), hovering a node fades everything but its direct neighbours, literals of expanded
+  nodes stay hidden unless "…also of expanded nodes" is ticked, **Tidy up** re-lays out what
+  is on screen, and **Export PNG** saves the whole graph.
 
 ## Fixed
 

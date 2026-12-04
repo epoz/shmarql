@@ -394,6 +394,9 @@ class DisplaySettings:
     graph_max_total_nodes: int = 1000
     # Literal values longer than this are shortened in the node label.
     graph_literal_max_length: int = 60
+    # Edge labels (property names): "hover" shows them for the hovered or selected node's
+    # edges only, "always" on every edge.
+    graph_edge_labels: str = "hover"
     # YAML file with the node colours and legend labels per class, IRI and IRI prefix
     # (see entity/graph_styles.py); relative paths are resolved against the profiles file.
     # Empty: the built-in DDB-EDM styles (entity/graph-styles.edm.yaml).

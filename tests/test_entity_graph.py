@@ -387,3 +387,36 @@ def test_entity_page_sends_the_expandable_legend_string(client):
     html = client.get("/entity", params={"uri": EX + "rembrandt"}).text
 
     assert "Click to expand (halo)" in html
+
+
+def test_literals_remember_whose_neighbourhood_brought_them(client):
+    data = graph_json(client).json()
+
+    assert {n["origin"] for n in nodes(data, "literal")} == {REMBRANDT}
+
+
+def test_toolbar_has_tidy_export_and_literal_scope_controls(client):
+    html = client.get("/entity", params={"uri": REMBRANDT}).text
+
+    for control in ('id="graph-tidy"', 'id="graph-export"', 'id="graph-show-all-literals"'):
+        assert control in html
+    assert 'data-edge-labels="hover"' in html  # the default
+
+
+def test_edge_labels_setting_reaches_the_page(settings, endpoint):
+    registry = ProfileRegistry.from_data(
+        {
+            "profiles": [
+                {
+                    "name": "main",
+                    "endpoint": MAIN_ENDPOINT,
+                    "uri_prefixes": [EX],
+                    "display": {"graph_edge_labels": "always"},
+                }
+            ]
+        }
+    )
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        html = c.get("/entity", params={"uri": REMBRANDT}).text
+    assert 'data-edge-labels="always"' in html
