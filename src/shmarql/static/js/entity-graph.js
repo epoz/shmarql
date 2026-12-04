@@ -251,7 +251,7 @@
             return;
         }
         var group = {
-            parent: node.data('parent'),
+            parent: node.data('owner'),
             predicate: node.data('predicates')[0],
             direction: node.data('direction')
         };

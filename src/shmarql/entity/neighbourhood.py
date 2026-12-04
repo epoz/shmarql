@@ -174,7 +174,8 @@ def build_elements(
             "count": count,
             "predicates": predicates,
             "direction": direction,
-            "parent": parent_id,
+            # not "parent": Cytoscape.js reads that as a compound node's parent
+            "owner": parent_id,
             "href": href(id_uri),
         }
         parent_is_resource = elements.nodes.get(parent_id, {}).get("kind") == "uri"
@@ -429,7 +430,7 @@ async def build_predicate_page(
         {
             "page": {
                 "more_id": more_node_id(id_uri, direction, (predicate,)),
-                "parent": id_uri,
+                "owner": id_uri,
                 "predicate": predicate,
                 "direction": direction,
                 "page_size": page,

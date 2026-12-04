@@ -312,7 +312,7 @@ def test_next_page_of_an_outgoing_group(hub_client):
 
     assert page["page"] == {
         "more_id": bubble["id"],
-        "parent": EX + "hub",
+        "owner": EX + "hub",
         "predicate": EX + "knows",
         "direction": "out",
         "page_size": 5,
@@ -345,3 +345,13 @@ def test_page_offset_must_not_be_negative(hub_client):
     r = graph_json(hub_client, uri=EX + "hub", predicate=EX + "knows", direction="out", offset=-1)
 
     assert r.status_code == 422
+
+
+def test_no_node_uses_a_field_cytoscape_reserves(hub_client):
+    # Cytoscape.js turns a node with data.parent into a compound node's child: the parent
+    # is then drawn as a box around it (the München box of 2026-12-04).
+    reserved = {"parent", "source", "target"}
+    for params in ({}, {"expand": "1"}):
+        data = graph_json(hub_client, uri=EX + "hub", **params).json()
+        for n in nodes(data):
+            assert not reserved & set(n), n
