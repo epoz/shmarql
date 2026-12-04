@@ -22,6 +22,9 @@
   of the node they belong to, labelled "+N nodes".
   While data loads, an hourglass badge sits on the canvas, the clicked node shows an
   hourglass before its label, and the pointer turns into the busy cursor.
+  Nodes that do something when clicked (resources not yet expanded, "+N nodes" bubbles
+  that can load more) have a soft halo in their own colour, stronger on hover, with a hand
+  cursor; literals, blank nodes and expanded nodes have none.
 
 ## Fixed
 

@@ -381,3 +381,9 @@ def test_graph_view_has_a_hidden_hourglass_badge(client):
 
     assert '<div class="entity-graph-busy" role="status" hidden>' in html
     assert "&#8987;" in html  # the hourglass
+
+
+def test_entity_page_sends_the_expandable_legend_string(client):
+    html = client.get("/entity", params={"uri": EX + "rembrandt"}).text
+
+    assert "Click to expand (halo)" in html

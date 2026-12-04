@@ -49,6 +49,14 @@
             'color': '#667085', 'font-size': 9
         } },
         { selector: 'node.expanded', style: { 'border-width': 2, 'border-color': '#233f86' } },
+        // Clickable nodes (not yet expanded, or a "+N" that can load more): a soft halo in
+        // their own colour, stronger on hover.
+        { selector: 'node.expandable', style: {
+            'underlay-color': '#6262a5', 'underlay-opacity': 0.22,
+            'underlay-padding': 5, 'underlay-shape': 'ellipse'
+        } },
+        { selector: 'node.expandable[color]', style: { 'underlay-color': 'data(color)' } },
+        { selector: 'node.expandable.hover', style: { 'underlay-opacity': 0.45, 'underlay-padding': 7 } },
         // after .expanded, so a hollow node keeps its coloured ring
         { selector: 'node[?hollow][!centre]', style: {
             'background-color': '#ffffff', 'border-width': 2, 'border-color': 'data(color)'
@@ -93,6 +101,7 @@
     var legendStyles = [];  // legend entries in the order the server gives them
     var FIXED_SWATCHES = {
         centre: { background: '#233f86', border: '3px solid #f0b429' },
+        expandable: { background: '#6262a5', shadow: '0 0 0 4px rgba(98, 98, 165, 0.3)' },
         literal: { background: '#111111' },
         blank: { background: '#c4c8cc' },
         more: { background: 'radial-gradient(circle, #667085 0 30%, #ffffff 34%)', border: '1.5px solid #667085' }
@@ -137,6 +146,7 @@
         node.addClass('loading');
         node.data('saved_label', node.data('label'));
         node.data('label', '\u231B ' + node.data('label'));
+        node.removeClass('expandable hover');
     }
 
     function unmarkLoading(node) {
@@ -144,6 +154,7 @@
         node.removeClass('loading');
         if (node.data('saved_label') != null) node.data('label', node.data('saved_label'));
         node.data('saved_label', null);
+        node.toggleClass('expandable', isExpandable(node));
     }
 
     function limitStatus(data) {
@@ -195,7 +206,20 @@
         return skipped;
     }
 
+    function isExpandable(node) {
+        if (node.hasClass('loading')) return false;
+        if (node.data('kind') === 'uri') return !expanded[node.id()] && !!node.data('graph_href');
+        return node.data('kind') === 'more' && !!node.data('page_href');
+    }
+
+    function refreshExpandable() {
+        cy.batch(function () {
+            cy.nodes().forEach(function (node) { node.toggleClass('expandable', isExpandable(node)); });
+        });
+    }
+
     function applyFilters() {
+        refreshExpandable();
         var blank = showBlank.checked;
         var literals = showLiterals.checked;
         cy.batch(function () {
@@ -248,6 +272,7 @@
         if (swatch.border) dot.style.border = swatch.border;
         if (swatch.radius) dot.style.borderRadius = swatch.radius;
         if (swatch.clip) dot.style.clipPath = swatch.clip;
+        if (swatch.shadow) dot.style.boxShadow = swatch.shadow;
         add(item, 'span', label);
         if (title) item.title = title;
     }
@@ -260,6 +285,9 @@
         });
         legend.textContent = '';
         legendItem(text.legend_centre, FIXED_SWATCHES.centre);
+        if (visible.filter('.expandable').nonempty()) {
+            legendItem(text.legend_expandable, FIXED_SWATCHES.expandable);
+        }
         legendStyles.forEach(function (entry) {
             if (used[entry.key]) legendItem(entry.label, styleSwatch(entry), entry.iri);
         });
@@ -412,6 +440,16 @@
             });
             cy.on('tap', function (event) {
                 if (event.target === cy) clearInfo();
+            });
+            cy.on('mouseover', 'node', function (event) {
+                var node = event.target;
+                if (!node.hasClass('expandable')) return;
+                node.addClass('hover');
+                canvas.style.cursor = 'pointer';
+            });
+            cy.on('mouseout', 'node', function (event) {
+                event.target.removeClass('hover');
+                canvas.style.cursor = '';
             });
             limitStatus(data);
         }).catch(function (error) {
