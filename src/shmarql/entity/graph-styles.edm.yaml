@@ -5,10 +5,12 @@
 # Palette (2026-12-04): edm:ProvidedCHO crimson from Ann's screenshot; the four class colours
 # are the morethemes "lighter" hues darkened or lightened for 9 px dots on white, checked for
 # colour-blind viewers against the fixed colours (entity #233f86/#f0b429, literal #111111,
-# blank node #9aa0a6). A fifth distinct hue would drop the worst colour-blind pair below the
-# validator's floor, so edm:TimeSpan, edm:WebResource, ore:Aggregation, edm:PhysicalThing and
-# untyped resources share the "other" indigo. Nodes keep their text labels: colour is never
-# the only cue.
+# blank node #9aa0a6). edm:TimeSpan has sky blue #1199ee (not in "lighter", which has no blue;
+# Ann wanted a colour of its own), which passes the normal-vision and colour-blind floors against
+# all colours above. edm:WebResource, ore:Aggregation, edm:PhysicalThing and untyped resources
+# share the "other" indigo, because further hues would fail the colour-blind check. Some old pairs
+# are borderline (Event vs blank grey, Concept vs Event), so nodes keep their text labels: colour
+# is never the only cue.
 
 classes:                      # the order is the priority when a resource has several classes
   http://www.europeana.eu/schemas/edm/ProvidedCHO:
@@ -26,7 +28,10 @@ classes:                      # the order is the priority when a resource has se
   http://www.europeana.eu/schemas/edm/Place:
     color: "#54a24b"
     label: Place
+  http://www.europeana.eu/schemas/edm/TimeSpan:
+    color: "#1199ee"
+    label: Time span
 
 other:
   color: "#6262a5"
-  label: Other (time span, web resource, aggregation, physical thing, untyped)
+  label: Other (web resource, aggregation, physical thing, untyped)

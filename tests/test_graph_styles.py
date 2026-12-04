@@ -142,8 +142,9 @@ def test_builtin_edm_styles_cover_the_four_classes_and_the_cho():
         assert "class:" + EDM + cls in keys
     assert "class:http://www.w3.org/2004/02/skos/core#Concept" in keys
     assert styles.style_for("urn:x", [EDM + "ProvidedCHO"]).color == "#9d1f3d"
-    # time spans share the "other" colour (see the palette note in the file)
-    assert styles.style_for("urn:x", [EDM + "TimeSpan"]).key == "other"
+    assert styles.style_for("urn:x", [EDM + "TimeSpan"]).color == "#1199ee"
+    # web resources share the "other" colour (see the palette note in the file)
+    assert styles.style_for("urn:x", [EDM + "WebResource"]).key == "other"
     assert BUILTIN_STYLES.is_file()
 
 
