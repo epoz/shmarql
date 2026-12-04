@@ -66,6 +66,14 @@ The `display` mappings accept the settings of
 `coordinate_paths`, `predicate_groups`, `construct_query`, `skolem_uri_pattern`,
 `max_inverse_subjects`, `show_inverse_relations`, `fetch_images`.
 
+`label_predicates` lists the properties that give a resource's label, in priority order
+(default: `skos:prefLabel`, `rdfs:label`, `dcterms:title`, `dc:title`, `schema:name`,
+`foaf:name`, `skos:altLabel`). Language tags in ISO 639-2 (`ger`, `deu`, `eng`, …) count as
+their ISO 639-1 code; add your data's language to `fallback_languages` (e.g. `[de, mul, en]`)
+to prefer it after the UI language. A resource without a label but with begin/end values gets
+"begin–end" (or one value when both are equal) from `date_range_predicates`, by default
+`{begin: [edm:begin], end: [edm:end]}` as full IRIs.
+
 ### Graph view
 
 The **Graph** tab of the entity page draws the entity's neighbourhood from

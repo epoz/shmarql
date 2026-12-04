@@ -72,7 +72,12 @@ def prerender_inverse_relations(
 
         label = (
             best_label(
-                graph, s, settings.label_predicates, preferred_lang, settings.fallback_languages
+                graph,
+                s,
+                settings.label_predicates,
+                preferred_lang,
+                settings.fallback_languages,
+                date_range=settings.date_range_predicates,
             )
             or ""
         )

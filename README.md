@@ -149,7 +149,7 @@ in lower case: `namespaces` (merged), `label_predicates`, `description_predicate
 `coordinate_paths`, `wkt_predicates`, `predicate_groups`, `skolem_uri_pattern`,
 `bn_label_predicate_paths`, `construct_query`, `max_inverse_subjects`,
 `show_inverse_relations`, `fetch_images`, `fetch_coordinates`, `fallback_languages`,
-`label_batch_size`, `show_graph_view`, `graph_include_predicates`,
+`label_batch_size`, `date_range_predicates`, `show_graph_view`, `graph_include_predicates`,
 `graph_exclude_predicates`, `graph_include_inverse`, `graph_max_edges_per_predicate`,
 `graph_max_nodes`, `graph_max_total_nodes`, `graph_literal_max_length`, `graph_styles`, …
 

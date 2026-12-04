@@ -92,7 +92,12 @@ def process_subject(
 
     def find_label(node: Any, is_blank_node: bool = False) -> str | None:
         label = best_label(
-            graph, node, settings.label_predicates, preferred_lang, settings.fallback_languages
+            graph,
+            node,
+            settings.label_predicates,
+            preferred_lang,
+            settings.fallback_languages,
+            date_range=settings.date_range_predicates,
         )
         if label is None and is_blank_node:
             # Follow bn_label_predicate_paths to a node that has a label.
@@ -104,6 +109,7 @@ def process_subject(
                         settings.label_predicates,
                         preferred_lang,
                         settings.fallback_languages,
+                        date_range=settings.date_range_predicates,
                     )
                     if label is not None:
                         return label
@@ -351,6 +357,7 @@ async def build_entity_view(
             settings.label_predicates,
             preferred_lang,
             settings.fallback_languages,
+            date_range=settings.date_range_predicates,
         )
         if label is not None:
             object_labels[uri] = label

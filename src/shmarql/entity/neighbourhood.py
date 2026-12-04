@@ -134,7 +134,12 @@ def build_elements(
         if g is None:
             return None
         return best_label(
-            g, node, settings.label_predicates, preferred_lang, settings.fallback_languages
+            g,
+            node,
+            settings.label_predicates,
+            preferred_lang,
+            settings.fallback_languages,
+            date_range=settings.date_range_predicates,
         )
 
     def uri_node(uri: str, g: Graph | None, is_centre: bool = False) -> dict:

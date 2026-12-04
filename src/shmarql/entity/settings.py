@@ -348,6 +348,14 @@ class DisplaySettings:
     fallback_languages: list[str] = field(default_factory=lambda: ["mul", "en"])
     # Number of URIs per label lookup query (lookups run concurrently).
     label_batch_size: int = 100
+    # Resources without a label but with begin/end values (time spans) are labelled
+    # "begin–end", or with one value when both are equal ("2018").
+    date_range_predicates: dict[str, list[str]] = field(
+        default_factory=lambda: {
+            "begin": ["http://www.europeana.eu/schemas/edm/begin"],
+            "end": ["http://www.europeana.eu/schemas/edm/end"],
+        }
+    )
     max_inverse_subjects: int = 20
     max_inverse_predicates: int = 10
     max_inverse_blank_hops: int = 2

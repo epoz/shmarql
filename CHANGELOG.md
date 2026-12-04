@@ -22,6 +22,9 @@
   (`ger` and `deu` as `de`, `eng` as `en`, …) when choosing a label. A resource without a label
   in the preferred or fallback languages gets the label it has, whatever its tag, instead of
   none (one extra query for those resources only).
+- Time spans and other resources without a label but with begin/end values are labelled
+  "begin–end" (e.g. `1790–1832`, or `2018` when both are equal), from the new
+  `date_range_predicates` setting (default `edm:begin` / `edm:end`).
 
 # 2026-11-29
 

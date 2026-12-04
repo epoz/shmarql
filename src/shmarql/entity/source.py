@@ -15,7 +15,7 @@ from rdflib import Graph
 
 from ..profiles import Profile
 from ..sparql_client import SparqlClient, SparqlError
-from .labels import language_variants, pick_by_language
+from .labels import language_variants, pick_by_language, range_label
 from .settings import DisplaySettings
 from .uri_utils import parse_wkt_geometry
 
@@ -149,6 +149,7 @@ class EntitySource:
         missing = [u for u in uri_list if u not in candidates]
         if missing:
             await collect(missing, filtered=False)
+        unlabelled = [u for u in uri_list if u not in candidates]
         labels: dict[str, str] = {}
         for subject, cands in candidates.items():
             picked = pick_by_language(
@@ -156,6 +157,42 @@ class EntitySource:
             )
             if picked:
                 labels[subject] = picked[0]
+        if unlabelled:
+            labels.update(await self._date_range_labels(unlabelled))
+        return labels
+
+    async def _date_range_labels(self, uris: list[str]) -> dict[str, str]:
+        """Labels "begin–end" for resources with begin/end values (``date_range_predicates``)."""
+        ranges = self.settings.date_range_predicates
+        role = {p: key for key in ("begin", "end") for p in ranges.get(key, [])}
+        if not role:
+            return {}
+        size = max(1, self.settings.label_batch_size)
+        values: dict[str, dict[str, list[str]]] = {}
+        for i in range(0, len(uris), size):
+            query = (
+                "SELECT ?s ?p ?v WHERE {\n"
+                f"  VALUES ?s {{ {_values(uris[i : i + size])} }}\n"
+                f"  VALUES ?p {{ {_values(list(role))} }}\n"
+                "  ?s ?p ?v .\n"
+                "}"
+            )
+            try:
+                rows = await self.client.bindings(self.profile, query)
+            except SparqlError as exc:
+                log.warning("Date range label lookup failed: %s", exc)
+                continue
+            for row in rows:
+                subject = row.get("s", {}).get("value")
+                key = role.get(row.get("p", {}).get("value", ""))
+                value = row.get("v", {}).get("value")
+                if subject and key and value:
+                    values.setdefault(subject, {"begin": [], "end": []})[key].append(value)
+        labels = {}
+        for subject, found in values.items():
+            label = range_label(found["begin"], found["end"])
+            if label:
+                labels[subject] = label
         return labels
 
     async def get_types_for_uris(self, uris) -> dict[str, list[str]]:

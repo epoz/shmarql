@@ -403,3 +403,45 @@ def test_labels_of_urn_iris_and_iso639_2_tags(settings, registry):
     assert ">Weimar</a>" in nl  # no Dutch label: the "de" fallback picks "deu"
     # "ger" matches the "de" fallback in the query's language filter
     assert ">Dresden</a>" in en and ">Dresden</a>" in nl
+
+
+def test_range_label_from_begin_and_end():
+    from shmarql.entity.labels import range_label
+
+    assert range_label(["1790"], ["1832"]) == "1790–1832"
+    assert range_label(["2018"], ["2018"]) == "2018"
+    assert range_label(["1790"], []) == "1790"
+    assert range_label([], ["1832"]) == "1832"
+    assert range_label([" "], []) is None
+    # several values: earliest begin, latest end
+    assert range_label(["1795", "1790"], ["1830", "1832"]) == "1790–1832"
+
+
+def test_time_spans_are_labelled_begin_to_end(settings, registry):
+    from fastapi.testclient import TestClient
+    from rdflib import Graph
+
+    from shmarql.main import create_app
+
+    g = Graph().parse(
+        data="""
+        @prefix edm: <http://www.europeana.eu/schemas/edm/> .
+        <http://example.org/event> a edm:Event ;
+            edm:occuredAt <urn:edm:TimeSpan:1> , <urn:edm:TimeSpan:2> .
+        <urn:edm:TimeSpan:1> a edm:TimeSpan ; edm:begin "1790" ; edm:end "1832" .
+        <urn:edm:TimeSpan:2> a edm:TimeSpan ; edm:begin "2018" ; edm:end "2018" .
+        """,
+        format="turtle",
+    )
+    app = create_app(settings, registry, transport=FakeSparqlEndpoint(g).transport)
+    with TestClient(app) as c:
+        table = entity(c, uri="http://example.org/event").text
+        heading = entity(c, uri="urn:edm:TimeSpan:1").text
+        graph = c.get("/entity/graph.json", params={"uri": "http://example.org/event"}).json()
+    assert ">1790–1832</a>" in table and ">2018</a>" in table
+    assert "<h1>1790–1832</h1>" in heading
+    labels = {n["data"]["id"]: n["data"]["label"] for n in graph["elements"]["nodes"]}
+    assert labels["urn:edm:TimeSpan:1"] == "1790–1832"
+    assert labels["urn:edm:TimeSpan:2"] == "2018"
+    # the event itself has no label property and keeps its IRI
+    assert labels["http://example.org/event"] == "http://example.org/event"
