@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from shmarql.docs_site import DocsSite
 from shmarql.main import create_app
 from shmarql.markdown_render import MarkdownRenderer, rewrite_md_link
+from shmarql.web import TEMPLATES_DIR
 
 from conftest import FIXTURES
 
@@ -180,6 +181,28 @@ def test_docs_site_titles_and_urls():
     assert site.title_of(FIXTURES / "docs" / "guide" / "setup.md") == "Setup"
     assert site.url_of(FIXTURES / "docs" / "guide" / "index.md") == "/guide/"
     assert site.url_of(FIXTURES / "docs" / "guide" / "setup.md") == "/guide/setup"
+
+
+# -- footer ---------------------------------------------------------------------------------------
+def test_footer_is_part_of_the_overridable_partial():
+    """The footer markup lives in its own template, overridable through a base template block."""
+    base = (TEMPLATES_DIR / "base.html").read_text(encoding="utf-8")
+    footer = (TEMPLATES_DIR / "footer.html").read_text(encoding="utf-8")
+    assert "{% block footer %}" in base and '{% include "footer.html" %}' in base
+    assert "site-footer" in footer and "site-footer" not in base
+
+
+def test_docs_footer_shows_the_source_markdown_file_being_rendered(client):
+    r = client.get("/guide/setup")
+    assert r.status_code == 200
+    assert '<footer class="site-footer">' in r.text
+    assert '<span class="site-footer-source">guide/setup.md</span>' in r.text
+    # The documentation home page is the docs root index, and shows its source file as well.
+    assert '<span class="site-footer-source">index.md</span>' in client.get("/").text
+
+
+def test_footer_has_no_source_entry_outside_of_the_markdown_docs(client):
+    assert "site-footer-source" not in client.get("/query").text
 
 
 # -- Entity content negotiation via the catch-all path -------------------------------------

@@ -1,3 +1,13 @@
+# 2026-11-30
+
+## Changed
+
+- The site footer now lives in its own `footer.html` template, overridable through the `footer` block of the base template.
+
+## Added
+
+- The documentation pages now show the path of the Markdown file being rendered in the site footer.
+
 # 2026-11-29
 
 ## Added

@@ -507,6 +507,8 @@ async def docs_page(request: Request, path: str = ""):
                 "page": page,
                 "nav": state.docs.nav(current_url),
                 "current_url": current_url,
+                # The docs footer shows the Markdown source file being rendered.
+                "docs_source_path": state.docs.source_path_of(resolution.path),
                 # The LODEON browser runtime (``runtime.js``) on ``shmarql`` blocks uses the
                 # namespace hints of the default SPARQL profile for its CodeMirror editor.
                 "namespaces": state.display_for(default_profile).namespaces
