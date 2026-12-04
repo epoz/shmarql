@@ -171,10 +171,14 @@
 
     // -- adding data ------------------------------------------------------------------------
     // Returns the number of nodes left out because the graph reached maxTotalNodes.
+    // Adds the response's new nodes and edges. With `around` (an expansion), new nodes start
+    // at that node and the caller places them; without it, the whole graph is laid out.
     // maxNew (optional): add at most this many new nodes, in the server's order.
+    // Returns { skipped: nodes left out at the total cap, nodes: the new nodes }.
     function merge(data, around, maxNew) {
         var skipped = 0;
         var added = 0;
+        var newNodes = cy.collection();
         (data.legend || []).forEach(function (entry) {
             var known = legendStyles.some(function (e) { return e.key === entry.key; });
             if (!known) legendStyles.push(entry);
@@ -192,6 +196,7 @@
                 }
                 var element = cy.add({ group: 'nodes', data: node.data });
                 if (around) element.position(around.position());
+                newNodes = newNodes.union(element);
                 added += 1;
             });
             data.elements.edges.forEach(function (edge) {
@@ -202,8 +207,64 @@
             });
         });
         applyFilters();
-        runLayout();
-        return skipped;
+        if (!around) runLayout();
+        return { skipped: skipped, nodes: newNodes };
+    }
+
+    // -- placing an expansion: the node moves outward, its new neighbours fan out around it ----
+    var GLIDE = { duration: 350, easing: 'ease-out' };
+
+    function unit(dx, dy) {
+        var length = Math.sqrt(dx * dx + dy * dy);
+        return length < 1 ? { x: 1, y: 0 } : { x: dx / length, y: dy / length };
+    }
+
+    // Direction from the page's entity (or the middle of the graph) towards `node`.
+    function outwardFrom(node) {
+        var centre = initialData ? cy.getElementById(initialData.centre) : cy.collection();
+        var from = centre.nonempty() && centre.id() !== node.id()
+            ? centre.position()
+            : cy.nodes().not(node).boundingBox();
+        if (from.x1 !== undefined) from = { x: (from.x1 + from.x2) / 2, y: (from.y1 + from.y2) / 2 };
+        var p = node.position();
+        return unit(p.x - from.x, p.y - from.y);
+    }
+
+    // Fan `nodes` around `owner` on the side facing `outward` (a full circle when there is
+    // only an owner), gliding there from where they start.
+    function fanOut(owner, nodes, outward, target) {
+        var count = nodes.length;
+        if (!count) return;
+        var origin = target || owner.position();
+        var radius = 70 + 7 * Math.min(count, 30);
+        var base = Math.atan2(outward.y, outward.x);
+        var span = count === 1 ? 0 : Math.min(Math.PI * 1.6, 0.5 * count);
+        nodes.forEach(function (node, i) {
+            var angle = count === 1 ? base : base - span / 2 + span * i / (count - 1);
+            node.animate({ position: {
+                x: origin.x + radius * Math.cos(angle),
+                y: origin.y + radius * Math.sin(angle)
+            } }, GLIDE);
+        });
+    }
+
+    function placeExpansion(node, nodes) {
+        var outward = outwardFrom(node);
+        var p = node.position();
+        var push = 90 + 6 * Math.min(nodes.length, 30);
+        var target = { x: p.x + outward.x * push, y: p.y + outward.y * push };
+        node.animate({ position: target }, GLIDE);
+        fanOut(node, nodes, outward, target);
+        cy.animate({ center: { eles: node } }, GLIDE);
+    }
+
+    function placePage(bubble, nodes) {
+        var owner = cy.getElementById(bubble.data('owner'));
+        var b = bubble.position();
+        var outward = owner.nonempty()
+            ? unit(b.x - owner.position().x, b.y - owner.position().y)
+            : outwardFrom(bubble);
+        fanOut(bubble, nodes, outward, b);
     }
 
     function isExpandable(node) {
@@ -333,7 +394,9 @@
         markLoading(node);
         setStatus(text.loading);
         fetchGraph(node.data('page_href') + '&offset=' + offset).then(function (data) {
-            var skipped = merge(data, node, data.page.page_size);
+            var result = merge(data, node, data.page.page_size);
+            var skipped = result.skipped;
+            placePage(node, result.nodes);
             var remaining = data.page.total - shownInGroup(group);
             if (remaining > 0) {
                 unmarkLoading(node);
@@ -360,7 +423,9 @@
         markLoading(node);
         setStatus(text.loading);
         fetchGraph(node.data('graph_href')).then(function (data) {
-            var skipped = merge(data, node);
+            var result = merge(data, node);
+            var skipped = result.skipped;
+            placeExpansion(node, result.nodes);
             node.addClass('expanded');
             if (skipped) setStatus(text.total_limit);
             else limitStatus(data);

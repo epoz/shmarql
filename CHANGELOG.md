@@ -25,6 +25,8 @@
   Nodes that do something when clicked (resources not yet expanded, "+N nodes" bubbles
   that can load more) have a soft halo in their own colour, stronger on hover, with a hand
   cursor; literals, blank nodes and expanded nodes have none.
+  An expanded node glides outward, away from the page's entity, and its new neighbours fan
+  out around it on the far side; the nodes already on screen keep their place.
 
 ## Fixed
 
