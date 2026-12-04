@@ -43,11 +43,9 @@
         {% block content %}{% endblock %}
         {% block formats %}{% endblock %}
     </main>
-    <footer class="site-footer">
-        <div class="site-footer-inner">
-            {{ site_title }} · powered by <a href="https://github.com/epoz/shmarql">shmarql</a> {{ version }}
-        </div>
-    </footer>
+    {% block footer %}
+    {% include "footer.html" %}
+    {% endblock %}
     <script src="/static/js/auth.js"></script>
     {% block scripts %}{% endblock %}
 </body>

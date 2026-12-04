@@ -172,6 +172,13 @@ class DocsSite:
             return "/" + parent
         return "/" + rel[: -len(".md")]
 
+    def source_path_of(self, path: Path) -> str:
+        """The documentation-relative path of a documentation file, e.g. ``guide/setup.md``."""
+        try:
+            return path.resolve().relative_to(self.root.resolve()).as_posix()
+        except ValueError:
+            return path.name
+
     def nav(self, current_url: str | None = None) -> list[NavItem]:
         """Return the documentation tree, optionally opening the path to ``current_url``."""
         if not self.exists:

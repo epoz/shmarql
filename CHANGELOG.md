@@ -42,6 +42,16 @@
   "begin–end" (e.g. `1790–1832`, or `2018` when both are equal), from the new
   `date_range_predicates` setting (default `edm:begin` / `edm:end`).
 
+# 2026-11-30
+
+## Changed
+
+- The site footer now lives in its own `footer.html` template, overridable through the `footer` block of the base template.
+
+## Added
+
+- The documentation pages now show the path of the Markdown file being rendered in the site footer.
+
 # 2026-11-29
 
 ## Added
