@@ -374,3 +374,10 @@ def test_entity_page_sends_the_more_label_string(client):
     html = client.get("/entity", params={"uri": EX + "rembrandt"}).text
 
     assert "+{count} nodes" in html and "More nodes (click to show)" in html
+
+
+def test_graph_view_has_a_hidden_hourglass_badge(client):
+    html = client.get("/entity", params={"uri": EX + "rembrandt"}).text
+
+    assert '<div class="entity-graph-busy" role="status" hidden>' in html
+    assert "&#8987;" in html  # the hourglass

@@ -310,7 +310,10 @@
                                 <span class="entity-graph-status" aria-live="polite"></span>
                             </div>
                             <div class="entity-graph-body">
-                                <div id="entity-graph-canvas" class="entity-graph-canvas"></div>
+                                <div class="entity-graph-stage">
+                                    <div id="entity-graph-canvas" class="entity-graph-canvas"></div>
+                                    <div class="entity-graph-busy" role="status" hidden><span class="entity-graph-hourglass" aria-hidden="true">&#8987;</span> {{ _('graph.loading') }}</div>
+                                </div>
                                 <aside class="entity-graph-side">
                                     <div class="entity-graph-info"><p class="entity-graph-muted">{{ _('graph.select_hint') }}</p></div>
                                     <div class="entity-graph-legend-box">

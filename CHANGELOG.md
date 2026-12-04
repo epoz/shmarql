@@ -20,6 +20,8 @@
   shows the next 5 of that property (`/entity/graph.json?…&predicate=…&direction=out|in&offset=…`),
   so hubs no longer flood the view. The bubbles are a dot inside a ring in the colour
   of the node they belong to, labelled "+N nodes".
+  While data loads, an hourglass badge sits on the canvas, the clicked node shows an
+  hourglass before its label, and the pointer turns into the busy cursor.
 
 ## Fixed
 

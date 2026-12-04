@@ -74,6 +74,8 @@
     var tabs = document.querySelectorAll('.entity-view-tab');
     var tableParts = document.querySelectorAll('[data-table-part]');
     var canvas = document.getElementById('entity-graph-canvas');
+    var stage = view.querySelector('.entity-graph-stage');
+    var busyBadge = view.querySelector('.entity-graph-busy');
     var info = view.querySelector('.entity-graph-info');
     var legend = view.querySelector('.entity-graph-legend');
     var statusLine = view.querySelector('.entity-graph-status');
@@ -111,13 +113,37 @@
         });
     }
 
+    // -- busy indicator: an hourglass badge and the busy cursor while any request runs -----
+    var pending = 0;
+
+    function setBusy(delta) {
+        pending = Math.max(0, pending + delta);
+        stage.classList.toggle('is-busy', pending > 0);
+        busyBadge.hidden = pending === 0;
+    }
+
     function fetchGraph(url) {
+        setBusy(1);
         return fetch(url, { headers: { Accept: 'application/json' } }).then(function (response) {
             return response.json().catch(function () { return {}; }).then(function (body) {
                 if (!response.ok) throw new Error(body.error || response.statusText);
                 return body;
             });
-        });
+        }).finally(function () { setBusy(-1); });
+    }
+
+    // The clicked node shows an hourglass before its label until its data arrives.
+    function markLoading(node) {
+        node.addClass('loading');
+        node.data('saved_label', node.data('label'));
+        node.data('label', '\u231B ' + node.data('label'));
+    }
+
+    function unmarkLoading(node) {
+        if (node.removed()) return;
+        node.removeClass('loading');
+        if (node.data('saved_label') != null) node.data('label', node.data('saved_label'));
+        node.data('saved_label', null);
     }
 
     function limitStatus(data) {
@@ -276,14 +302,14 @@
             direction: node.data('direction')
         };
         var offset = shownInGroup(group);
-        node.addClass('loading');
+        markLoading(node);
         setStatus(text.loading);
         fetchGraph(node.data('page_href') + '&offset=' + offset).then(function (data) {
             var skipped = merge(data, node, data.page.page_size);
             var remaining = data.page.total - shownInGroup(group);
             if (remaining > 0) {
+                unmarkLoading(node);
                 node.data({ count: remaining, label: moreLabel(remaining) });
-                node.removeClass('loading');
                 showInfo(node);
             } else {
                 node.remove();
@@ -292,7 +318,7 @@
             applyFilters();
             setStatus(skipped ? text.total_limit : '');
         }).catch(function (error) {
-            node.removeClass('loading');
+            unmarkLoading(node);
             setStatus(text.error + ' ' + error.message);
         });
     }
@@ -303,7 +329,7 @@
             return;
         }
         expanded[node.id()] = true;
-        node.addClass('loading');
+        markLoading(node);
         setStatus(text.loading);
         fetchGraph(node.data('graph_href')).then(function (data) {
             var skipped = merge(data, node);
@@ -314,7 +340,7 @@
             expanded[node.id()] = false;
             setStatus(text.error + ' ' + error.message);
         }).then(function () {
-            node.removeClass('loading');
+            unmarkLoading(node);
         });
     }
 

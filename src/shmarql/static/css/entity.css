@@ -670,3 +670,34 @@
     border-radius: 50%;
     box-sizing: border-box;
 }
+
+/* Busy indicator: hourglass badge over the canvas and the busy cursor. */
+.ldview .entity-graph-stage { position: relative; min-width: 0; }
+.ldview .entity-graph-stage.is-busy .entity-graph-canvas { cursor: progress; }
+
+.ldview .entity-graph-busy {
+    position: absolute;
+    top: 0.6rem;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.25rem 0.75rem;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    font-size: 0.85rem;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.ldview .entity-graph-hourglass { display: inline-block; animation: entity-graph-turn 1.6s ease-in-out infinite; }
+
+@keyframes entity-graph-turn {
+    0%, 40% { transform: rotate(0deg); }
+    50%, 90% { transform: rotate(180deg); }
+    100% { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ldview .entity-graph-hourglass { animation: none; }
+}
