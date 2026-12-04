@@ -119,8 +119,10 @@
 
     // -- adding data ------------------------------------------------------------------------
     // Returns the number of nodes left out because the graph reached maxTotalNodes.
-    function merge(data, around) {
+    // maxNew (optional): add at most this many new nodes, in the server's order.
+    function merge(data, around, maxNew) {
         var skipped = 0;
+        var added = 0;
         (data.legend || []).forEach(function (entry) {
             var known = legendStyles.some(function (e) { return e.key === entry.key; });
             if (!known) legendStyles.push(entry);
@@ -129,9 +131,11 @@
             data.elements.nodes.forEach(function (node) {
                 if (cy.getElementById(node.data.id).nonempty()) return;
                 if (around && atTotalLimit()) { skipped += 1; return; }
+                if (maxNew !== undefined && added >= maxNew) return;
                 if (around) node.data.centre = false;  // only the page's entity is the centre
                 var element = cy.add({ group: 'nodes', data: node.data });
                 if (around) element.position(around.position());
+                added += 1;
             });
             data.elements.edges.forEach(function (edge) {
                 if (cy.getElementById(edge.data.id).nonempty()) return;
@@ -228,6 +232,51 @@
         }).run();
     }
 
+    // -- "+N" nodes: the next page of one group (parent, predicate, direction) -------------
+    function shownInGroup(group) {
+        return cy.edges().filter(function (edge) {
+            var d = edge.data();
+            if (d.direction !== group.direction || d.predicates.length !== 1 ||
+                d.predicates[0] !== group.predicate) return false;
+            var outgoing = group.direction === 'out';
+            if ((outgoing ? d.source : d.target) !== group.parent) return false;
+            return (outgoing ? edge.target() : edge.source()).data('kind') !== 'more';
+        }).length;
+    }
+
+    function loadPage(node) {
+        if (node.hasClass('loading')) return;
+        if (atTotalLimit()) {
+            setStatus(text.total_limit);
+            return;
+        }
+        var group = {
+            parent: node.data('parent'),
+            predicate: node.data('predicates')[0],
+            direction: node.data('direction')
+        };
+        var offset = shownInGroup(group);
+        node.addClass('loading');
+        setStatus(text.loading);
+        fetchGraph(node.data('page_href') + '&offset=' + offset).then(function (data) {
+            var skipped = merge(data, node, data.page.page_size);
+            var remaining = data.page.total - shownInGroup(group);
+            if (remaining > 0) {
+                node.data({ count: remaining, label: '+' + remaining });
+                node.removeClass('loading');
+                showInfo(node);
+            } else {
+                node.remove();
+                clearInfo();
+            }
+            applyFilters();
+            setStatus(skipped ? text.total_limit : '');
+        }).catch(function (error) {
+            node.removeClass('loading');
+            setStatus(text.error + ' ' + error.message);
+        });
+    }
+
     function expand(node) {
         if (atTotalLimit()) {
             setStatus(text.total_limit);
@@ -274,6 +323,7 @@
         }
         if (data.kind === 'more') {
             add(info, 'p', (text.more || '').replace('{count}', data.count));
+            if (data.page_href) add(info, 'p', text.more_page, 'entity-graph-muted');
         }
         if (data.href) {
             var link = add(add(info, 'p'), 'a', text.open);
@@ -306,6 +356,8 @@
                 showInfo(node);
                 if (node.data('kind') === 'uri' && !expanded[node.id()] && node.data('graph_href')) {
                     expand(node);
+                } else if (node.data('kind') === 'more' && node.data('page_href')) {
+                    loadPage(node);
                 }
             });
             cy.on('dbltap', 'node[kind = "uri"]', function (event) {

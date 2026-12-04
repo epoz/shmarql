@@ -375,6 +375,44 @@ class EntitySource:
         images.sort(key=lambda x: (x["position"] is None, x["position"] or 0))
         return images
 
+    # -- one predicate, page by page (the graph view's "+N" nodes) -------------------------
+    async def get_predicate_page(
+        self, id_uri: str, predicate: str, direction: str, limit: int
+    ) -> Graph:
+        """The first ``limit`` triples of ``predicate`` from (out) or to (in) ``id_uri``."""
+        subject, pred = _iri(id_uri), _iri(predicate)
+        skolem = self.settings.skolem_uri_pattern
+        if direction == "out":
+            pattern, var = f"{subject} {pred} ?x .", "?x"
+            template = f"{subject} {pred} ?x ."
+            filt = ""
+        else:
+            pattern, var = f"?x {pred} {subject} .", "?x"
+            template = f"?x {pred} {subject} ."
+            filt = f'FILTER(!isBlank(?x) && !CONTAINS(STR(?x), "{skolem}"))'
+        query = (
+            f"CONSTRUCT {{ {template} }} WHERE {{\n"
+            f"  {{ SELECT DISTINCT {var} WHERE {{ {pattern} {filt} }} ORDER BY {var} LIMIT {int(limit)} }}\n"
+            f"  {pattern}\n}}"
+        )
+        return await self.client.construct(self.profile, query)
+
+    async def count_predicate(self, id_uri: str, predicate: str, direction: str) -> int:
+        """How many distinct resources (or values) ``predicate`` links to or from ``id_uri``."""
+        subject, pred = _iri(id_uri), _iri(predicate)
+        skolem = self.settings.skolem_uri_pattern
+        if direction == "out":
+            where = f"{subject} {pred} ?x ."
+        else:
+            where = f'?x {pred} {subject} . FILTER(!isBlank(?x) && !CONTAINS(STR(?x), "{skolem}"))'
+        rows = await self.client.bindings(
+            self.profile, f"SELECT (COUNT(DISTINCT ?x) AS ?n) WHERE {{ {where} }}"
+        )
+        try:
+            return int(rows[0]["n"]["value"])
+        except (IndexError, KeyError, ValueError):
+            return 0
+
     # -- inverse relations -------------------------------------------------------------------
     async def get_inverse_relations_counts(self, id_uri: str) -> dict[str, int] | None:
         query = f"""SELECT ?p (COUNT(DISTINCT ?s) AS ?count) WHERE {{

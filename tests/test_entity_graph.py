@@ -250,3 +250,98 @@ def test_blank_node_without_properties_stays_in_collapsed_view():
 def test_unlabelled_uris_are_completed_later():
     data = build("ex:a ex:knows ex:b .")
     assert node(data, EX + "b")["label"] is None
+
+
+# -- expanding and paging ----------------------------------------------------------------------
+HUB = """
+@prefix ex: <http://example.org/> .
+ex:hub ex:knows ex:n0, ex:n1, ex:n2, ex:n3, ex:n4, ex:n5, ex:n6, ex:n7, ex:n8, ex:n9 ;
+       ex:has [ ex:part ex:p0, ex:p1, ex:p2, ex:p3, ex:p4, ex:p5, ex:p6 ] .
+ex:s0 ex:cites ex:hub . ex:s1 ex:cites ex:hub . ex:s2 ex:cites ex:hub . ex:s3 ex:cites ex:hub .
+ex:s4 ex:cites ex:hub . ex:s5 ex:cites ex:hub . ex:s6 ex:cites ex:hub . ex:s7 ex:cites ex:hub .
+"""
+
+
+@pytest.fixture
+def hub_client(settings, registry):
+    from fake_endpoint import FakeSparqlEndpoint
+
+    g = Graph().parse(data=HUB, format="turtle")
+    app = create_app(
+        settings=settings, registry=registry, transport=FakeSparqlEndpoint(g).transport
+    )
+    with TestClient(app) as c:
+        yield c
+
+
+def more_of(data, predicate, direction):
+    return next(
+        n
+        for n in nodes(data, "more")
+        if n["predicates"] == [predicate] and n["direction"] == direction
+    )
+
+
+def test_page_entity_keeps_the_large_cap(hub_client):
+    data = graph_json(hub_client, uri=EX + "hub").json()
+
+    knows = [e for e in edges(data) if e["predicates"] == [EX + "knows"]]
+    assert len(knows) == 10 and not nodes(data, "more")
+
+
+def test_expanded_node_gets_five_per_predicate_and_pageable_bubbles(hub_client):
+    data = graph_json(hub_client, uri=EX + "hub", expand="1").json()
+
+    out = more_of(data, EX + "knows", "out")
+    assert out["count"] == 5
+    assert out["page_href"].startswith("/entity/graph.json?uri=http%3A%2F%2Fexample.org%2Fhub")
+    assert "direction=out" in out["page_href"] and "predicate=" in out["page_href"]
+    incoming = more_of(data, EX + "cites", "in")
+    assert incoming["count"] == 3 and "direction=in" in incoming["page_href"]
+    # a group under a blank node cannot be paged
+    assert "page_href" not in more_of(data, EX + "part", "out")
+    # neighbours of an expanded node link to graph.json with expand=1
+    assert node(data, EX + "n0")["graph_href"].endswith("&expand=1")
+
+
+def test_next_page_of_an_outgoing_group(hub_client):
+    first = graph_json(hub_client, uri=EX + "hub", expand="1").json()
+    bubble = more_of(first, EX + "knows", "out")
+
+    page = hub_client.get(bubble["page_href"] + "&offset=5").json()
+
+    assert page["page"] == {
+        "more_id": bubble["id"],
+        "parent": EX + "hub",
+        "predicate": EX + "knows",
+        "direction": "out",
+        "page_size": 5,
+        "total": 10,
+    }
+    # the first offset + page size neighbours, so the browser can add the ones it lacks
+    ids = {n["id"] for n in nodes(page, "uri")} - {EX + "hub"}
+    assert ids == {EX + f"n{i}" for i in range(10)}
+    assert not nodes(page, "more")
+
+
+def test_next_page_of_an_incoming_group(hub_client):
+    first = graph_json(hub_client, uri=EX + "hub", expand="1").json()
+    bubble = more_of(first, EX + "cites", "in")
+
+    page = hub_client.get(bubble["page_href"] + "&offset=5").json()
+
+    assert page["page"]["total"] == 8
+    sources = {e["source"] for e in edges(page) if e["direction"] == "in"}
+    assert sources == {EX + f"s{i}" for i in range(8)}
+
+
+def test_page_with_a_bad_direction_is_refused(hub_client):
+    r = graph_json(hub_client, uri=EX + "hub", predicate=EX + "knows", direction="up")
+
+    assert r.status_code == 400
+
+
+def test_page_offset_must_not_be_negative(hub_client):
+    r = graph_json(hub_client, uri=EX + "hub", predicate=EX + "knows", direction="out", offset=-1)
+
+    assert r.status_code == 422

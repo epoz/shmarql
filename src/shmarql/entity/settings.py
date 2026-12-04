@@ -384,6 +384,8 @@ class DisplaySettings:
     graph_include_inverse: bool = True
     # Edges kept per subject and predicate; the rest is summarised as one "+N" node.
     graph_max_edges_per_predicate: int = 25
+    # The same for a node expanded by clicking it, and the page size of a "+N" click.
+    graph_expand_edges_per_predicate: int = 5
     # Nodes per response (the entity and its neighbourhood); further edges are dropped.
     graph_max_nodes: int = 200
     # Nodes in the browser across all expansions; past this, expanding stops until a reset.

@@ -18,7 +18,7 @@ from ..config import Settings
 from ..entity.graph_styles import GraphStylesError
 from ..entity.i18n import preferred_language
 from ..entity.negotiation import negotiate, serialize
-from ..entity.neighbourhood import build_neighbourhood
+from ..entity.neighbourhood import build_neighbourhood, build_predicate_page
 from ..entity.settings import DEFAULT_LABEL_PREDICATES
 from ..entity.source import EntitySource, ResourceNotFound
 from ..entity.uri_utils import shorten_uri
@@ -424,8 +424,21 @@ async def entity_page(
 
 
 @router.get("/entity/graph.json", name="entity_graph")
-async def entity_graph(request: Request, uri: str = Query(""), profile: str = Query("")):
-    """The entity graph view data: the neighbourhood of ``uri`` as Cytoscape.js elements."""
+async def entity_graph(
+    request: Request,
+    uri: str = Query(""),
+    profile: str = Query(""),
+    expand: bool = Query(False),
+    predicate: str = Query(""),
+    direction: str = Query(""),
+    offset: int = Query(0, ge=0),
+):
+    """The entity graph view data: the neighbourhood of ``uri`` as Cytoscape.js elements.
+
+    ``expand=1`` marks a node the user expanded (smaller cap per predicate). With
+    ``predicate`` and ``direction`` (``out``/``in``) it returns the next neighbours of one
+    "+N" group instead, after the first ``offset`` that the browser already shows.
+    """
     if site_login_required(request) and not authenticated(request):
         return JSONResponse({"error": "login required"}, status_code=401)
     state = get_state(request)
@@ -445,14 +458,32 @@ async def entity_graph(request: Request, uri: str = Query(""), profile: str = Qu
         state.settings.supported_languages,
         state.settings.default_language,
     )
+    source = EntitySource(state.client, target, display)
+    href = lambda u: state.entity_href(u, target)  # noqa: E731
+    graph_href = lambda u: state.entity_graph_href(u, target) + "&expand=1"  # noqa: E731
+
+    def page_href(parent: str, pred: str, page_direction: str) -> str:
+        params = {"uri": parent, "profile": target.key, "predicate": pred}
+        return "/entity/graph.json?" + urlencode({**params, "direction": page_direction})
+
     try:
-        data = await build_neighbourhood(
-            EntitySource(state.client, target, display),
-            uri,
-            href=lambda u: state.entity_href(u, target),
-            graph_href=lambda u: state.entity_graph_href(u, target),
-            preferred_lang=lang,
-        )
+        if predicate:
+            data = await build_predicate_page(
+                source, uri, predicate, direction, offset, href, graph_href, preferred_lang=lang
+            )
+        else:
+            data = await build_neighbourhood(
+                source,
+                uri,
+                href=href,
+                graph_href=graph_href,
+                preferred_lang=lang,
+                page_href=page_href,
+                expand=expand,
+            )
+    except SparqlError as exc:
+        log.warning("Entity graph view query failed: %s", exc)
+        return JSONResponse({"error": f"query failed: {exc}"}, status_code=502)
     except GraphStylesError as exc:
         log.error("Entity graph view: %s", exc)
         return JSONResponse({"error": str(exc)}, status_code=500)

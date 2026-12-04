@@ -17,6 +17,7 @@ import asyncio
 import hashlib
 import html
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import nh3
@@ -109,6 +110,11 @@ def _literal_data(lit: Literal, predicate: str, settings: DisplaySettings) -> di
     }
 
 
+def more_node_id(parent_id: str, direction: str, key: tuple) -> str:
+    """The id of the "+N" node of one group (parent, direction, predicate path)."""
+    return "more-" + _digest(parent_id, direction, *key)
+
+
 def build_elements(
     id_uri: str,
     graph: Graph,
@@ -118,8 +124,15 @@ def build_elements(
     inverse_graph: Graph | None = None,
     inverse_counts: dict[str, int] | None = None,
     preferred_lang: str | None = None,
+    page_href: Callable[[str, str, str], str] | None = None,
+    cap: int | None = None,
 ) -> dict[str, Any]:
     """Cytoscape elements for the neighbourhood of ``id_uri``.
+
+    ``cap`` overrides ``graph_max_edges_per_predicate`` (an expanded node uses the smaller
+    ``graph_expand_edges_per_predicate``). ``page_href(uri, predicate, direction)`` gives the
+    link that loads further neighbours of a "+N" node; only direct (no blank-node) groups
+    of a resource can be paged.
 
     URI nodes whose label is not in the graphs get ``label: None`` and are completed by
     :func:`complete_labels`.
@@ -127,7 +140,7 @@ def build_elements(
     centre = URIRef(id_uri)
     include = set(settings.graph_include_predicates)
     exclude = set(settings.graph_exclude_predicates) | {str(RDF.type)}
-    cap = max(0, settings.graph_max_edges_per_predicate)
+    cap = max(0, settings.graph_max_edges_per_predicate if cap is None else cap)
     elements = _Elements(max(1, settings.graph_max_nodes))
 
     def label_in(g: Graph | None, node: Node) -> str | None:
@@ -154,19 +167,20 @@ def build_elements(
         }
 
     def more_node(parent_id: str, key: tuple, count: int, predicates: list[str], direction):
-        node_id = "more-" + _digest(parent_id, direction, *key)
-        elements.add_node(
-            node_id,
-            {
-                "kind": "more",
-                "label": f"+{count}",
-                "count": count,
-                "predicates": predicates,
-                "direction": direction,
-                "href": href(id_uri),
-            },
-            force=True,
-        )
+        node_id = more_node_id(parent_id, direction, key)
+        data = {
+            "kind": "more",
+            "label": f"+{count}",
+            "count": count,
+            "predicates": predicates,
+            "direction": direction,
+            "parent": parent_id,
+            "href": href(id_uri),
+        }
+        parent_is_resource = elements.nodes.get(parent_id, {}).get("kind") == "uri"
+        if page_href is not None and parent_is_resource and len(predicates) == 1:
+            data["page_href"] = page_href(parent_id, predicates[0], direction)
+        elements.add_node(node_id, data, force=True)
         return node_id
 
     elements.add_node(id_uri, uri_node(id_uri, graph, is_centre=True))
@@ -329,8 +343,13 @@ async def build_neighbourhood(
     href: Callable[[str], str],
     graph_href: Callable[[str], str],
     preferred_lang: str | None = None,
+    page_href: Callable[[str, str, str], str] | None = None,
+    expand: bool = False,
 ) -> dict[str, Any]:
     """Query the profile and return the graph view elements for ``id_uri``.
+
+    ``expand`` marks a node the user expanded: it gets ``graph_expand_edges_per_predicate``
+    neighbours per predicate instead of ``graph_max_edges_per_predicate``.
 
     Raises ``ValueError`` for an invalid IRI and ``ResourceNotFound`` when the entity has
     no triples, like the entity page, and ``GraphStylesError`` for a broken styles file.
@@ -353,10 +372,69 @@ async def build_neighbourhood(
         inverse_graph=inverse_graph,
         inverse_counts=inverse_counts,
         preferred_lang=preferred_lang,
+        page_href=page_href,
+        cap=settings.graph_expand_edges_per_predicate if expand else None,
     )
+    return await _finish(source, result, styles, preferred_lang)
+
+
+async def _finish(source: EntitySource, result: dict, styles, preferred_lang) -> dict[str, Any]:
+    """Look up the missing labels and types, then colour the nodes."""
     uri_nodes = [n["data"] for n in result["elements"]["nodes"] if n["data"]["kind"] == "uri"]
     labels, types = await asyncio.gather(
         source.get_labels_for_uris([d["uri"] for d in uri_nodes if not d["label"]], preferred_lang),
         source.get_types_for_uris([d["uri"] for d in uri_nodes if not d["types"]]),
     )
-    return complete_labels(result, labels, types, settings, styles)
+    return complete_labels(result, labels, types, source.settings, styles)
+
+
+async def build_predicate_page(
+    source: EntitySource,
+    id_uri: str,
+    predicate: str,
+    direction: str,
+    offset: int,
+    href: Callable[[str], str],
+    graph_href: Callable[[str], str],
+    preferred_lang: str | None = None,
+) -> dict[str, Any]:
+    """The next neighbours of one "+N" group: ``predicate`` from (out) or to (in) ``id_uri``.
+
+    Returns the first ``offset`` + page size neighbours in a stable order; the browser adds
+    the first page size of them it does not show yet (so a different order on the server
+    never skips a neighbour), and ``total`` lets it update the "+N" count.
+    """
+    if direction not in ("out", "in"):
+        raise ValueError(f"direction must be 'out' or 'in', got {direction!r}")
+    settings = source.settings
+    styles = load_graph_styles(settings.graph_styles)
+    page = max(1, settings.graph_expand_edges_per_predicate)
+    offset = max(0, offset)
+    page_graph, total = await asyncio.gather(
+        source.get_predicate_page(id_uri, predicate, direction, offset + page),
+        source.count_predicate(id_uri, predicate, direction),
+    )
+    page_settings = replace(settings, graph_include_predicates=[predicate])
+    result = build_elements(
+        id_uri,
+        page_graph if direction == "out" else Graph(),
+        page_settings,
+        href=href,
+        graph_href=graph_href,
+        inverse_graph=page_graph if direction == "in" else None,
+        preferred_lang=preferred_lang,
+        cap=offset + page,
+    )
+    result.update(
+        {
+            "page": {
+                "more_id": more_node_id(id_uri, direction, (predicate,)),
+                "parent": id_uri,
+                "predicate": predicate,
+                "direction": direction,
+                "page_size": page,
+                "total": total,
+            }
+        }
+    )
+    return await _finish(source, result, styles, preferred_lang)

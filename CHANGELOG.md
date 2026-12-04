@@ -15,6 +15,11 @@
   DDB-EDM styles by default), with a legend of what is on screen. Uses a vendored Cytoscape.js 3.30.4, loaded only
   when the tab is opened.
 
+- Progressive disclosure in the graph view: a node expanded by clicking it shows the first
+  `graph_expand_edges_per_predicate` (5) neighbours per property, and clicking a "+N" bubble
+  shows the next 5 of that property (`/entity/graph.json?…&predicate=…&direction=out|in&offset=…`),
+  so hubs no longer flood the view.
+
 ## Fixed
 
 - Labels of linked resources (entity tables and graph view) are also looked up for non-HTTP
