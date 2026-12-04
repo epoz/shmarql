@@ -10,6 +10,15 @@
 
     var CYTOSCAPE_SRC = '/static/vendor/cytoscape/cytoscape.min.js';
 
+    // A data URI with a dot inside a ring; colour checked so nothing else reaches the SVG.
+    function ringDot(color) {
+        var c = /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#9aa0a6';
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">' +
+            '<circle cx="10" cy="10" r="8.6" fill="#ffffff" stroke="' + c + '" stroke-width="1.6"/>' +
+            '<circle cx="10" cy="10" r="4.2" fill="' + c + '"/></svg>';
+        return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+
     var STYLE = [
         { selector: 'node', style: {
             'label': 'data(label)', 'font-size': 10, 'color': '#24292f',
@@ -31,11 +40,13 @@
         { selector: 'node[kind = "blank"]', style: {
             'width': 12, 'height': 12, 'background-color': '#c4c8cc', 'color': '#667085'
         } },
+        // "+N" nodes: a dot inside a ring, both in the owner's colour (an SVG image).
         { selector: 'node[kind = "more"]', style: {
-            'shape': 'round-rectangle', 'width': 36, 'height': 16,
-            'background-color': '#ffffff', 'border-width': 1, 'border-style': 'dashed',
-            'border-color': '#9aa0a6', 'color': '#667085',
-            'text-valign': 'center', 'text-margin-y': 0, 'text-background-opacity': 0
+            'shape': 'ellipse', 'width': 18, 'height': 18,
+            'background-opacity': 0, 'border-width': 0,
+            'background-image': function (node) { return ringDot(node.data('color')); },
+            'background-fit': 'contain', 'background-clip': 'none',
+            'color': '#667085', 'font-size': 9
         } },
         { selector: 'node.expanded', style: { 'border-width': 2, 'border-color': '#233f86' } },
         // after .expanded, so a hollow node keeps its coloured ring
@@ -82,7 +93,7 @@
         centre: { background: '#233f86', border: '3px solid #f0b429' },
         literal: { background: '#111111' },
         blank: { background: '#c4c8cc' },
-        more: { background: '#ffffff', border: '1px dashed #9aa0a6', radius: '3px' }
+        more: { background: 'radial-gradient(circle, #667085 0 30%, #ffffff 34%)', border: '1.5px solid #667085' }
     };
 
     function setStatus(message) {
@@ -113,6 +124,10 @@
         setStatus(data.node_limit_reached ? text.limit : '');
     }
 
+    function moreLabel(count) {
+        return (text.more_label || '+{count}').replace('{count}', count);
+    }
+
     function atTotalLimit() {
         return cy.nodes().length >= maxTotalNodes;
     }
@@ -133,6 +148,11 @@
                 if (around && atTotalLimit()) { skipped += 1; return; }
                 if (maxNew !== undefined && added >= maxNew) return;
                 if (around) node.data.centre = false;  // only the page's entity is the centre
+                if (node.data.kind === 'more') {
+                    node.data.label = moreLabel(node.data.count);
+                    // the page's entity is drawn blue, so its "+N" nodes are blue too
+                    if (initialData && node.data.owner === initialData.centre) node.data.color = '#233f86';
+                }
                 var element = cy.add({ group: 'nodes', data: node.data });
                 if (around) element.position(around.position());
                 added += 1;
@@ -219,7 +239,7 @@
         });
         ['literal', 'blank', 'more'].forEach(function (kind) {
             if (visible.filter('[kind = "' + kind + '"]').nonempty()) {
-                legendItem(text['kind_' + kind], FIXED_SWATCHES[kind]);
+                legendItem(kind === 'more' ? text.legend_more : text['kind_' + kind], FIXED_SWATCHES[kind]);
             }
         });
     }
@@ -262,7 +282,7 @@
             var skipped = merge(data, node, data.page.page_size);
             var remaining = data.page.total - shownInGroup(group);
             if (remaining > 0) {
-                node.data({ count: remaining, label: '+' + remaining });
+                node.data({ count: remaining, label: moreLabel(remaining) });
                 node.removeClass('loading');
                 showInfo(node);
             } else {

@@ -33,6 +33,9 @@ from .uri_utils import shorten_uri
 from .view import is_blank_like
 
 BOTH, EXPANDED, COLLAPSED = "both", "expanded", "collapsed"
+# "+N" nodes take their owner's colour (grey under a blank node); the browser draws the
+# page's own entity blue, so it also gives that entity's "+N" nodes the blue.
+BLANK_OWNER_COLOR = "#9aa0a6"
 SYNTHETIC = {HOP1, HOP2}
 
 
@@ -335,6 +338,11 @@ def complete_labels(
             data["hollow"] = style.hollow
     if styles is not None:
         result["legend"] = styles.legend()
+    colours = {n["data"]["id"]: n["data"].get("color") for n in result["elements"]["nodes"]}
+    for node in result["elements"]["nodes"]:
+        data = node["data"]
+        if data["kind"] == "more":
+            data["color"] = colours.get(data["owner"]) or BLANK_OWNER_COLOR
     return result
 
 

@@ -355,3 +355,22 @@ def test_no_node_uses_a_field_cytoscape_reserves(hub_client):
         data = graph_json(hub_client, uri=EX + "hub", **params).json()
         for n in nodes(data):
             assert not reserved & set(n), n
+
+
+def test_more_nodes_take_their_owners_colour(hub_client):
+    data = graph_json(hub_client, uri=EX + "hub", expand="1").json()
+
+    # owned by the requested resource: its class colour (ex:hub has no class: "other");
+    # the browser swaps in the entity blue when the owner is the page's own entity
+    hub_colour = node(data, EX + "hub")["color"]
+    assert hub_colour == "#6262a5"
+    assert more_of(data, EX + "knows", "out")["color"] == hub_colour
+    assert more_of(data, EX + "cites", "in")["color"] == hub_colour
+    # owned by a blank node: grey
+    assert more_of(data, EX + "part", "out")["color"] == "#9aa0a6"
+
+
+def test_entity_page_sends_the_more_label_string(client):
+    html = client.get("/entity", params={"uri": EX + "rembrandt"}).text
+
+    assert "+{count} nodes" in html and "More nodes (click to show)" in html

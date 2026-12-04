@@ -18,7 +18,8 @@
 - Progressive disclosure in the graph view: a node expanded by clicking it shows the first
   `graph_expand_edges_per_predicate` (5) neighbours per property, and clicking a "+N" bubble
   shows the next 5 of that property (`/entity/graph.json?…&predicate=…&direction=out|in&offset=…`),
-  so hubs no longer flood the view.
+  so hubs no longer flood the view. The bubbles are a dot inside a ring in the colour
+  of the node they belong to, labelled "+N nodes".
 
 ## Fixed
 
