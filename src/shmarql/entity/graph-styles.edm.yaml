@@ -18,10 +18,10 @@ classes:                      # the order is the priority when a resource has se
     color: "#9d1f3d"
     label: Cultural heritage object
   http://www.europeana.eu/schemas/edm/Agent:
-    color: "#ac5d11"
+    color: "#b374aa"
     label: Agent
   http://www.europeana.eu/schemas/edm/Event:
-    color: "#b374aa"
+    color: "#ac5d11"
     label: Event
   http://www.w3.org/2004/02/skos/core#Concept:
     color: "#50807d"

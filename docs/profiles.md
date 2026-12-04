@@ -108,7 +108,7 @@ prefix, and labels them in the legend. Without it, the built-in DDB-EDM styles
 ```yaml
 classes:                  # rdf:type classes; the order is the priority
   http://www.europeana.eu/schemas/edm/ProvidedCHO: {color: "#9d1f3d", label: Cultural heritage object}
-  http://www.europeana.eu/schemas/edm/Agent:       {color: "#ac5d11", label: Agent}
+  http://www.europeana.eu/schemas/edm/Agent:       {color: "#b374aa", label: Agent}
   http://www.europeana.eu/schemas/edm/WebResource: {color: "#6262a5", label: Web resource, shape: round-rectangle}
 instances:                # single resources; win over everything else
   http://d-nb.info/gnd/118540238: {color: "#54a24b", label: Goethe}
