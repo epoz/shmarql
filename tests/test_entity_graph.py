@@ -159,6 +159,30 @@ def test_entity_page_has_graph_tab(client):
     assert "cytoscape.min.js" not in html
     # the table parts that the Graph tab hides
     assert html.count("data-table-part") >= 3
+    # the browser-side cap on nodes across expansions, and its message
+    assert 'data-max-total-nodes="1000"' in html
+    assert "maximum of 1000 nodes" in html
+    assert 'id="graph-reset"' in html
+
+
+def test_total_node_cap_follows_the_profile_setting(settings, endpoint):
+    registry = ProfileRegistry.from_data(
+        {
+            "profiles": [
+                {
+                    "name": "main",
+                    "title": "Main store",
+                    "endpoint": MAIN_ENDPOINT,
+                    "uri_prefixes": [EX],
+                    "display": {"graph_max_total_nodes": 300},
+                }
+            ]
+        }
+    )
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        html = c.get("/entity", params={"uri": REMBRANDT}).text
+    assert 'data-max-total-nodes="300"' in html and "maximum of 300 nodes" in html
 
 
 def test_vendored_cytoscape_is_served(client):

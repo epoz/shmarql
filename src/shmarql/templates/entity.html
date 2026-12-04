@@ -294,17 +294,19 @@
                             "more": _('graph.more'),
                             "kind_uri": _('graph.kind_uri'), "kind_blank": _('graph.kind_blank'),
                             "kind_literal": _('graph.kind_literal'), "kind_more": _('graph.kind_more'),
-                            "select": _('graph.select_hint')
+                            "select": _('graph.select_hint'),
+                            "total_limit": _('graph.total_limit', max=settings.graph_max_total_nodes)
                         } %}
                         <div class="entity-view-tabs" role="tablist">
                             <button type="button" class="entity-view-tab active" data-view="table" role="tab" aria-selected="true">{{ _('graph.tab_table') }}</button>
                             <button type="button" class="entity-view-tab" data-view="graph" role="tab" aria-selected="false">{{ _('graph.tab_graph') }}</button>
                         </div>
-                        <div id="entity-graph-view" class="entity-graph-view" hidden data-graph-url="{{ graph_url }}" data-text='{{ graph_text|tojson }}'>
+                        <div id="entity-graph-view" class="entity-graph-view" hidden data-graph-url="{{ graph_url }}" data-max-total-nodes="{{ settings.graph_max_total_nodes }}" data-text='{{ graph_text|tojson }}'>
                             <div class="entity-graph-toolbar">
                                 <label><input type="checkbox" id="graph-show-blank"> {{ _('graph.show_blank') }}</label>
                                 <label><input type="checkbox" id="graph-show-literals" checked> {{ _('graph.show_literals') }}</label>
                                 <button type="button" id="graph-fit" class="button-secondary">{{ _('graph.fit') }}</button>
+                                <button type="button" id="graph-reset" class="button-secondary">{{ _('graph.reset') }}</button>
                                 <span class="entity-graph-status" aria-live="polite"></span>
                             </div>
                             <div class="entity-graph-body">

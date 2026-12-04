@@ -79,6 +79,7 @@ The **Graph** tab of the entity page draws the entity's neighbourhood from
 | `graph_include_inverse` | `true` | Also draw incoming links (directly or through one or two blank nodes) |
 | `graph_max_edges_per_predicate` | `25` | Edges per subject and predicate; the rest becomes one "+N" node |
 | `graph_max_nodes` | `200` | Nodes per response, i.e. per expansion |
+| `graph_max_total_nodes` | `1000` | Nodes in the browser across all expansions; past this, expanding stops until **Reset** |
 | `graph_literal_max_length` | `60` | Longer literal values are shortened in the node label |
 
 ```yaml

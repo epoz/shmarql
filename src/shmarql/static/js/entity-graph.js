@@ -62,11 +62,14 @@
     var showBlank = document.getElementById('graph-show-blank');
     var showLiterals = document.getElementById('graph-show-literals');
     var fitButton = document.getElementById('graph-fit');
+    var resetButton = document.getElementById('graph-reset');
+    var maxTotalNodes = parseInt(view.dataset.maxTotalNodes, 10) || 1000;
     var text = JSON.parse(view.dataset.text || '{}');
 
     var cy = null;
     var loading = null;
     var expanded = {};
+    var initialData = null;
 
     function setStatus(message) {
         statusLine.textContent = message || '';
@@ -96,25 +99,32 @@
         setStatus(data.node_limit_reached ? text.limit : '');
     }
 
+    function atTotalLimit() {
+        return cy.nodes().length >= maxTotalNodes;
+    }
+
     // -- adding data ------------------------------------------------------------------------
+    // Returns the number of nodes left out because the graph reached maxTotalNodes.
     function merge(data, around) {
-        var added = cy.collection();
+        var skipped = 0;
         cy.batch(function () {
             data.elements.nodes.forEach(function (node) {
                 if (cy.getElementById(node.data.id).nonempty()) return;
+                if (around && atTotalLimit()) { skipped += 1; return; }
                 if (around) node.data.centre = false;  // only the page's entity is the centre
                 var element = cy.add({ group: 'nodes', data: node.data });
                 if (around) element.position(around.position());
-                added = added.union(element);
             });
             data.elements.edges.forEach(function (edge) {
                 if (cy.getElementById(edge.data.id).nonempty()) return;
-                added = added.union(cy.add({ group: 'edges', data: edge.data }));
+                var d = edge.data;
+                if (cy.getElementById(d.source).empty() || cy.getElementById(d.target).empty()) return;
+                cy.add({ group: 'edges', data: d });
             });
         });
         applyFilters();
         runLayout();
-        return added;
+        return skipped;
     }
 
     function applyFilters() {
@@ -150,13 +160,18 @@
     }
 
     function expand(node) {
+        if (atTotalLimit()) {
+            setStatus(text.total_limit);
+            return;
+        }
         expanded[node.id()] = true;
         node.addClass('loading');
         setStatus(text.loading);
         fetchGraph(node.data('graph_href')).then(function (data) {
-            merge(data, node);
+            var skipped = merge(data, node);
             node.addClass('expanded');
-            limitStatus(data);
+            if (skipped) setStatus(text.total_limit);
+            else limitStatus(data);
         }).catch(function (error) {
             expanded[node.id()] = false;
             setStatus(text.error + ' ' + error.message);
@@ -214,8 +229,9 @@
             cy = window.cytoscape({
                 container: canvas, style: STYLE, minZoom: 0.2, maxZoom: 3
             });
+            initialData = data;
             expanded[data.centre] = true;
-            merge(data, null);
+            merge(JSON.parse(JSON.stringify(data)), null);
             cy.on('tap', 'node', function (event) {
                 var node = event.target;
                 showInfo(node);
@@ -266,6 +282,15 @@
         });
     });
     fitButton.addEventListener('click', function () { if (cy) cy.fit(undefined, 30); });
+    resetButton.addEventListener('click', function () {
+        if (!cy || !initialData) return;
+        cy.elements().remove();
+        expanded = {};
+        expanded[initialData.centre] = true;
+        merge(JSON.parse(JSON.stringify(initialData)), null);
+        clearInfo();
+        limitStatus(initialData);
+    });
 
     if (location.hash === '#graph') showView('graph', false);
 })();

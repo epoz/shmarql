@@ -378,6 +378,8 @@ class DisplaySettings:
     graph_max_edges_per_predicate: int = 25
     # Nodes per response (the entity and its neighbourhood); further edges are dropped.
     graph_max_nodes: int = 200
+    # Nodes in the browser across all expansions; past this, expanding stops until a reset.
+    graph_max_total_nodes: int = 1000
     # Literal values longer than this are shortened in the node label.
     graph_literal_max_length: int = 60
 
