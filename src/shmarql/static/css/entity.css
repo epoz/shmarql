@@ -640,11 +640,23 @@
     .ldview .entity-graph-canvas { height: 60vh; }
 }
 
+.ldview .entity-graph-side {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* The legend sits at the bottom of the side panel, under the node details. */
+.ldview .entity-graph-legend-box {
+    margin-top: auto;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+}
+
 .ldview .entity-graph-legend {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    margin-bottom: 0.5rem;
+    flex-direction: column;
+    gap: 0.3rem;
     font-size: 0.85rem;
 }
 
@@ -652,6 +664,7 @@
 
 .ldview .entity-graph-swatch {
     display: inline-block;
+    flex: 0 0 auto;
     width: 0.8rem;
     height: 0.8rem;
     border-radius: 50%;

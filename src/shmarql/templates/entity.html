@@ -309,10 +309,15 @@
                                 <button type="button" id="graph-reset" class="button-secondary">{{ _('graph.reset') }}</button>
                                 <span class="entity-graph-status" aria-live="polite"></span>
                             </div>
-                            <div class="entity-graph-legend" aria-label="{{ _('graph.legend') }}"></div>
                             <div class="entity-graph-body">
                                 <div id="entity-graph-canvas" class="entity-graph-canvas"></div>
-                                <aside class="entity-graph-info"><p class="entity-graph-muted">{{ _('graph.select_hint') }}</p></aside>
+                                <aside class="entity-graph-side">
+                                    <div class="entity-graph-info"><p class="entity-graph-muted">{{ _('graph.select_hint') }}</p></div>
+                                    <div class="entity-graph-legend-box">
+                                        <p class="entity-graph-kind">{{ _('graph.legend') }}</p>
+                                        <div class="entity-graph-legend" aria-label="{{ _('graph.legend') }}"></div>
+                                    </div>
+                                </aside>
                             </div>
                             <p class="entity-graph-muted">{{ _('graph.hint') }}</p>
                         </div>
