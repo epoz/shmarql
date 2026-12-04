@@ -5,7 +5,7 @@
 # Palette (2026-12-04): edm:ProvidedCHO crimson from Ann's screenshot; the four class colours
 # are the morethemes "lighter" hues darkened or lightened for 9 px dots on white, checked for
 # colour-blind viewers against the fixed colours (entity #233f86/#f0b429, literal #111111,
-# blank node #9aa0a6). edm:TimeSpan has sky blue #1199ee (not in "lighter", which has no blue;
+# blank node #c4c8cc). edm:TimeSpan has sky blue #1199ee (not in "lighter", which has no blue;
 # Ann wanted a colour of its own), which passes the normal-vision and colour-blind floors against
 # all colours above. edm:WebResource, ore:Aggregation, edm:PhysicalThing and untyped resources
 # share the "other" indigo, because further hues would fail the colour-blind check. Some old pairs

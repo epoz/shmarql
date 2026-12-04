@@ -28,7 +28,7 @@
             'width': 9, 'height': 9, 'background-color': '#111111', 'font-size': 9
         } },
         { selector: 'node[kind = "blank"]', style: {
-            'width': 12, 'height': 12, 'background-color': '#9aa0a6', 'color': '#667085'
+            'width': 12, 'height': 12, 'background-color': '#c4c8cc', 'color': '#667085'
         } },
         { selector: 'node[kind = "more"]', style: {
             'shape': 'round-rectangle', 'width': 36, 'height': 16,
@@ -76,7 +76,7 @@
     var FIXED_SWATCHES = {
         centre: { background: '#233f86', border: '3px solid #f0b429' },
         literal: { background: '#111111' },
-        blank: { background: '#9aa0a6' },
+        blank: { background: '#c4c8cc' },
         more: { background: '#ffffff', border: '1px dashed #9aa0a6', radius: '3px' }
     };
 

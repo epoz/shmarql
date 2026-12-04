@@ -4,7 +4,7 @@
 
 - The entity page (`/entity?uri=…`) has a **Graph** tab next to the property tables: an
   interactive graph of the entity's neighbourhood (outgoing and incoming links, literals as
-  black dots, blank nodes as grey dots). Blank nodes are collapsed into path edges
+  black dots, blank nodes as light grey dots). Blank nodes are collapsed into path edges
   (`p1 › p2`) by default and can be shown with a toggle. Clicking a resource adds its
   neighbourhood; double-clicking opens its entity page. The data comes from
   `/entity/graph.json?uri=…`; the `graph_*` display settings (e.g.
