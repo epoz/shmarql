@@ -445,3 +445,14 @@ def test_time_spans_are_labelled_begin_to_end(settings, registry):
     assert labels["urn:edm:TimeSpan:2"] == "2018"
     # the event itself has no label property and keeps its IRI
     assert labels["http://example.org/event"] == "http://example.org/event"
+
+
+def test_edm_and_ore_iris_are_shortened_by_default():
+    ns = DisplaySettings().namespaces
+
+    assert shorten_uri("http://www.europeana.eu/schemas/edm/currentLocation", ns) == {
+        "prefix": "edm:",
+        "local": "currentLocation",
+        "uri": "http://www.europeana.eu/schemas/edm/currentLocation",
+    }
+    assert shorten_uri("http://www.openarchives.org/ore/terms/Aggregation", ns)["prefix"] == "ore:"

@@ -48,6 +48,8 @@ DEFAULT_NAMESPACES: dict[str, str] = {
     "wikibase": "http://wikiba.se/ontology#",
     "pnv": "https://w3id.org/pnv#",
     "rico": "https://www.ica.org/standards/RiC/ontology#",
+    "edm": "http://www.europeana.eu/schemas/edm/",
+    "ore": "http://www.openarchives.org/ore/terms/",
 }
 
 DEFAULT_LABEL_PREDICATES = [

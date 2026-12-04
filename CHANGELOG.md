@@ -30,6 +30,9 @@
 
 ## Fixed
 
+- EDM and ORE IRIs are shortened to `edm:…` and `ore:…` (e.g. `edm:currentLocation`,
+  `ore:Aggregation`): both prefixes are now built-in namespaces.
+
 - Labels of linked resources (entity tables and graph view) are also looked up for non-HTTP
   IRIs such as `urn:edm:Place:…`, and ISO 639-2 language tags count as their ISO 639-1 code
   (`ger` and `deu` as `de`, `eng` as `en`, …) when choosing a label. A resource without a label
