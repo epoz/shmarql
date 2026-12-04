@@ -1,0 +1,271 @@
+/* Entity graph view: the "Graph" tab on the entity page.
+ *
+ * Draws the entity's neighbourhood from /entity/graph.json with Cytoscape.js, which is
+ * loaded on first use so the table view stays as fast as before. Clicking a resource adds
+ * its neighbourhood to the graph; double-clicking opens its entity page. Blank nodes are
+ * collapsed into path edges ("p1 › p2") unless "Show blank nodes" is checked.
+ */
+(function () {
+    'use strict';
+
+    var CYTOSCAPE_SRC = '/static/vendor/cytoscape/cytoscape.min.js';
+
+    var STYLE = [
+        { selector: 'node', style: {
+            'label': 'data(label)', 'font-size': 10, 'color': '#24292f',
+            'text-valign': 'bottom', 'text-margin-y': 4,
+            'text-wrap': 'ellipsis', 'text-max-width': 150,
+            'text-background-color': '#ffffff', 'text-background-opacity': 0.75,
+            'text-background-padding': 1,
+            'width': 18, 'height': 18, 'background-color': '#2f54b2'
+        } },
+        { selector: 'node[?centre]', style: {
+            'width': 30, 'height': 30, 'background-color': '#233f86',
+            'border-width': 3, 'border-color': '#f0b429', 'font-weight': 'bold', 'font-size': 12
+        } },
+        { selector: 'node[kind = "literal"]', style: {
+            'width': 9, 'height': 9, 'background-color': '#111111', 'font-size': 9
+        } },
+        { selector: 'node[kind = "blank"]', style: {
+            'width': 12, 'height': 12, 'background-color': '#9aa0a6', 'color': '#667085'
+        } },
+        { selector: 'node[kind = "more"]', style: {
+            'shape': 'round-rectangle', 'width': 36, 'height': 16,
+            'background-color': '#ffffff', 'border-width': 1, 'border-style': 'dashed',
+            'border-color': '#9aa0a6', 'color': '#667085',
+            'text-valign': 'center', 'text-margin-y': 0, 'text-background-opacity': 0
+        } },
+        { selector: 'node.expanded', style: { 'border-width': 2, 'border-color': '#233f86' } },
+        { selector: 'node.loading', style: { 'opacity': 0.4 } },
+        { selector: 'node:selected', style: { 'overlay-color': '#2f54b2', 'overlay-opacity': 0.2 } },
+        { selector: 'edge', style: {
+            'width': 1.2, 'curve-style': 'bezier',
+            'line-color': '#b8c0cc', 'target-arrow-color': '#b8c0cc',
+            'target-arrow-shape': 'triangle', 'arrow-scale': 0.8,
+            'label': 'data(label)', 'font-size': 8, 'color': '#667085',
+            'text-rotation': 'autorotate',
+            'text-background-color': '#ffffff', 'text-background-opacity': 0.8,
+            'text-background-padding': 1
+        } },
+        { selector: 'edge[view = "collapsed"], edge[?via_blank]', style: { 'line-style': 'dashed' } },
+        { selector: '.hidden', style: { 'display': 'none' } }
+    ];
+
+    var view = document.getElementById('entity-graph-view');
+    if (!view) return;
+
+    var tabs = document.querySelectorAll('.entity-view-tab');
+    var tableParts = document.querySelectorAll('[data-table-part]');
+    var canvas = document.getElementById('entity-graph-canvas');
+    var info = view.querySelector('.entity-graph-info');
+    var statusLine = view.querySelector('.entity-graph-status');
+    var showBlank = document.getElementById('graph-show-blank');
+    var showLiterals = document.getElementById('graph-show-literals');
+    var fitButton = document.getElementById('graph-fit');
+    var text = JSON.parse(view.dataset.text || '{}');
+
+    var cy = null;
+    var loading = null;
+    var expanded = {};
+
+    function setStatus(message) {
+        statusLine.textContent = message || '';
+    }
+
+    function loadScript(src) {
+        return new Promise(function (resolve, reject) {
+            if (window.cytoscape) return resolve();
+            var script = document.createElement('script');
+            script.src = src;
+            script.onload = function () { resolve(); };
+            script.onerror = function () { reject(new Error(src)); };
+            document.head.appendChild(script);
+        });
+    }
+
+    function fetchGraph(url) {
+        return fetch(url, { headers: { Accept: 'application/json' } }).then(function (response) {
+            return response.json().catch(function () { return {}; }).then(function (body) {
+                if (!response.ok) throw new Error(body.error || response.statusText);
+                return body;
+            });
+        });
+    }
+
+    function limitStatus(data) {
+        setStatus(data.node_limit_reached ? text.limit : '');
+    }
+
+    // -- adding data ------------------------------------------------------------------------
+    function merge(data, around) {
+        var added = cy.collection();
+        cy.batch(function () {
+            data.elements.nodes.forEach(function (node) {
+                if (cy.getElementById(node.data.id).nonempty()) return;
+                if (around) node.data.centre = false;  // only the page's entity is the centre
+                var element = cy.add({ group: 'nodes', data: node.data });
+                if (around) element.position(around.position());
+                added = added.union(element);
+            });
+            data.elements.edges.forEach(function (edge) {
+                if (cy.getElementById(edge.data.id).nonempty()) return;
+                added = added.union(cy.add({ group: 'edges', data: edge.data }));
+            });
+        });
+        applyFilters();
+        runLayout();
+        return added;
+    }
+
+    function applyFilters() {
+        var blank = showBlank.checked;
+        var literals = showLiterals.checked;
+        cy.batch(function () {
+            cy.nodes().forEach(function (node) {
+                var kind = node.data('kind');
+                var hide = (kind === 'blank' && !blank && !node.data('leaf')) ||
+                    (kind === 'literal' && !literals);
+                node.toggleClass('hidden', hide);
+            });
+            cy.edges().forEach(function (edge) {
+                var edgeView = edge.data('view');
+                var hide = (edgeView === 'expanded' && !blank) ||
+                    (edgeView === 'collapsed' && blank) ||
+                    edge.source().hasClass('hidden') || edge.target().hasClass('hidden');
+                edge.toggleClass('hidden', hide);
+            });
+            // A "+N" node is shown only while one of its edges is.
+            cy.nodes('[kind = "more"]').forEach(function (node) {
+                node.toggleClass('hidden', node.connectedEdges().not('.hidden').empty());
+            });
+        });
+    }
+
+    function runLayout() {
+        cy.elements().not('.hidden').layout({
+            name: 'cose', animate: false, randomize: false, fit: true, padding: 30,
+            nodeRepulsion: function () { return 9000; },
+            idealEdgeLength: function () { return 90; }
+        }).run();
+    }
+
+    function expand(node) {
+        expanded[node.id()] = true;
+        node.addClass('loading');
+        setStatus(text.loading);
+        fetchGraph(node.data('graph_href')).then(function (data) {
+            merge(data, node);
+            node.addClass('expanded');
+            limitStatus(data);
+        }).catch(function (error) {
+            expanded[node.id()] = false;
+            setStatus(text.error + ' ' + error.message);
+        }).then(function () {
+            node.removeClass('loading');
+        });
+    }
+
+    // -- the info panel (text only: labels and values come from the data) ------------------
+    function add(parent, tag, content, className) {
+        var element = document.createElement(tag);
+        if (content) element.textContent = content;
+        if (className) element.className = className;
+        parent.appendChild(element);
+        return element;
+    }
+
+    function showInfo(node) {
+        var data = node.data();
+        info.textContent = '';
+        add(info, 'p', text['kind_' + data.kind], 'entity-graph-kind');
+        add(info, 'p', data.kind === 'literal' ? data.value : data.label, 'entity-graph-label');
+        if (data.uri || data.node) add(info, 'p', data.uri || data.node, 'entity-graph-uri');
+        if (data.types && data.types.length) {
+            add(info, 'p', data.types.map(function (t) { return t.short; }).join(', '),
+                'entity-graph-types');
+        }
+        if (data.kind === 'literal' && (data.language || data.datatype)) {
+            add(info, 'p', data.language ? '@' + data.language : '^^' + data.datatype,
+                'entity-graph-muted');
+        }
+        if (data.kind === 'more') {
+            add(info, 'p', (text.more || '').replace('{count}', data.count));
+        }
+        if (data.href) {
+            var link = add(add(info, 'p'), 'a', text.open);
+            link.href = data.href;
+        }
+    }
+
+    function clearInfo() {
+        info.textContent = '';
+        add(info, 'p', text.select, 'entity-graph-muted');
+    }
+
+    // -- setup --------------------------------------------------------------------------------
+    function init() {
+        if (loading) return loading;
+        setStatus(text.loading);
+        loading = Promise.all([
+            loadScript(CYTOSCAPE_SRC),
+            fetchGraph(view.dataset.graphUrl)
+        ]).then(function (results) {
+            var data = results[1];
+            cy = window.cytoscape({
+                container: canvas, style: STYLE, minZoom: 0.2, maxZoom: 3
+            });
+            expanded[data.centre] = true;
+            merge(data, null);
+            cy.on('tap', 'node', function (event) {
+                var node = event.target;
+                showInfo(node);
+                if (node.data('kind') === 'uri' && !expanded[node.id()] && node.data('graph_href')) {
+                    expand(node);
+                }
+            });
+            cy.on('dbltap', 'node[kind = "uri"]', function (event) {
+                var href = event.target.data('href');
+                if (href) window.location.href = href;
+            });
+            cy.on('tap', function (event) {
+                if (event.target === cy) clearInfo();
+            });
+            limitStatus(data);
+        }).catch(function (error) {
+            loading = null;  // let the next visit of the tab try again
+            setStatus(text.error + ' ' + error.message);
+        });
+        return loading;
+    }
+
+    function showView(name, updateHash) {
+        tabs.forEach(function (tab) {
+            var active = tab.dataset.view === name;
+            tab.classList.toggle('active', active);
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        tableParts.forEach(function (part) { part.hidden = name === 'graph'; });
+        view.hidden = name !== 'graph';
+        if (updateHash) {
+            var url = location.pathname + location.search + (name === 'graph' ? '#graph' : '');
+            history.replaceState(null, '', url);
+        }
+        if (name === 'graph') {
+            init().then(function () { if (cy) { cy.resize(); cy.fit(undefined, 30); } });
+        }
+    }
+
+    tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () { showView(tab.dataset.view, true); });
+    });
+    [showBlank, showLiterals].forEach(function (box) {
+        box.addEventListener('change', function () {
+            if (!cy) return;
+            applyFilters();
+            runLayout();
+        });
+    });
+    fitButton.addEventListener('click', function () { if (cy) cy.fit(undefined, 30); });
+
+    if (location.hash === '#graph') showView('graph', false);
+})();

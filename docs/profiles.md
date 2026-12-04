@@ -66,6 +66,29 @@ The `display` mappings accept the settings of
 `coordinate_paths`, `predicate_groups`, `construct_query`, `skolem_uri_pattern`,
 `max_inverse_subjects`, `show_inverse_relations`, `fetch_images`.
 
+### Graph view
+
+The **Graph** tab of the entity page draws the entity's neighbourhood from
+`/entity/graph.json`. These `display` settings shape it:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `show_graph_view` | `true` | Show the Graph tab (and serve its JSON) |
+| `graph_include_predicates` | `[]` (all) | Predicates of the edges that start or end at the entity; edges inside a blank-node subtree follow the edge into the subtree |
+| `graph_exclude_predicates` | `rdf:type` and the image predicates | Never drawn as edges, at any depth; types are shown on the nodes |
+| `graph_include_inverse` | `true` | Also draw incoming links (directly or through one or two blank nodes) |
+| `graph_max_edges_per_predicate` | `25` | Edges per subject and predicate; the rest becomes one "+N" node |
+| `graph_max_nodes` | `200` | Nodes per response, i.e. per expansion |
+| `graph_literal_max_length` | `60` | Longer literal values are shortened in the node label |
+
+```yaml
+display:
+  graph_include_predicates:
+    - http://www.cidoc-crm.org/cidoc-crm/P108i_was_produced_by
+    - http://schema.org/creator
+  graph_max_edges_per_predicate: 10
+```
+
 ## Story editor settings
 
 The [story editor](datastories.md#writing-stories-in-the-editor) lists every

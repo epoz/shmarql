@@ -146,6 +146,35 @@ class EntitySource:
                 labels[subject] = picked[0]
         return labels
 
+    async def get_types_for_uris(self, uris) -> dict[str, list[str]]:
+        """The ``rdf:type`` values of each URI, looked up in batches like the labels."""
+        uri_list = sorted(
+            {u for u in uris if isinstance(u, str) and u.startswith("http") and _safe(u)}
+        )
+        if not uri_list:
+            return {}
+        semaphore = asyncio.Semaphore(4)
+
+        async def batch(chunk: list[str]) -> list[dict]:
+            query = f"SELECT ?s ?t WHERE {{\n  VALUES ?s {{ {_values(chunk)} }}\n  ?s a ?t .\n}}"
+            async with semaphore:
+                try:
+                    return await self.client.bindings(self.profile, query)
+                except SparqlError as exc:
+                    log.warning("Type lookup failed: %s", exc)
+                    return []
+
+        size = max(1, self.settings.label_batch_size)
+        chunks = [uri_list[i : i + size] for i in range(0, len(uri_list), size)]
+        types: dict[str, list[str]] = {}
+        for rows in await asyncio.gather(*(batch(chunk) for chunk in chunks)):
+            for row in rows:
+                subject = row.get("s", {}).get("value")
+                type_uri = row.get("t", {}).get("value")
+                if subject and type_uri and type_uri not in types.setdefault(subject, []):
+                    types[subject].append(type_uri)
+        return types
+
     # -- paths ---------------------------------------------------------------------------
     @staticmethod
     def _build_path_chain(id_uri: str, path: list[str], node_prefix: str) -> tuple[list[str], str]:

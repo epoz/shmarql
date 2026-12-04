@@ -47,11 +47,18 @@ class AppState:
         """Link to the entity view for ``uri``; profiles claiming the URI prefix win."""
         if not uri:
             return "#"
+        return "/entity?" + urlencode(self._entity_params(uri, profile))
+
+    def entity_graph_href(self, uri: str, profile: Profile | None = None) -> str:
+        """Link to the graph view data (JSON) for ``uri``, resolved like :meth:`entity_href`."""
+        return "/entity/graph.json?" + urlencode(self._entity_params(uri, profile))
+
+    def _entity_params(self, uri: str, profile: Profile | None) -> dict[str, str]:
         target = self.registry.for_uri(uri) or profile or self.registry.default
         params = {"uri": uri}
         if target is not None:
             params["profile"] = target.key
-        return "/entity?" + urlencode(params)
+        return params
 
     def query_href(self, query: str, profile: Profile | None = None) -> str:
         params = {"query": query}

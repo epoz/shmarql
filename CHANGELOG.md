@@ -1,3 +1,17 @@
+# 2026-12-04
+
+## Added
+
+- The entity page (`/entity?uri=…`) has a **Graph** tab next to the property tables: an
+  interactive graph of the entity's neighbourhood (outgoing and incoming links, literals as
+  black dots, blank nodes as grey dots). Blank nodes are collapsed into path edges
+  (`p1 › p2`) by default and can be shown with a toggle. Clicking a resource adds its
+  neighbourhood; double-clicking opens its entity page. The data comes from
+  `/entity/graph.json?uri=…`; the `graph_*` display settings (e.g.
+  `graph_include_predicates`, `graph_max_edges_per_predicate`) shape it per profile, and
+  `show_graph_view: false` turns it off. Uses a vendored Cytoscape.js 3.30.4, loaded only
+  when the tab is opened.
+
 # 2026-11-29
 
 ## Added

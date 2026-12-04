@@ -356,6 +356,30 @@ class DisplaySettings:
     show_inverse_relations: bool = True
     fetch_images: bool = True
     fetch_coordinates: bool = True
+    # Entity graph view: the "Graph" tab on the entity page (served by /entity/graph.json).
+    show_graph_view: bool = True
+    # Predicates of the edges that start or end at the entity; empty means all of them.
+    # Edges inside a blank-node subtree follow the edge that leads into the subtree.
+    graph_include_predicates: list[str] = field(default_factory=list)
+    # Never drawn as edges, at any depth. rdf:type is shown on the nodes instead.
+    graph_exclude_predicates: list[str] = field(
+        default_factory=lambda: [
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            "http://xmlns.com/foaf/0.1/depiction",
+            "http://schema.org/image",
+            "https://schema.org/image",
+            "http://schema.org/thumbnailUrl",
+            "https://schema.org/thumbnailUrl",
+            "http://www.wikidata.org/prop/direct/P18",
+        ]
+    )
+    graph_include_inverse: bool = True
+    # Edges kept per subject and predicate; the rest is summarised as one "+N" node.
+    graph_max_edges_per_predicate: int = 25
+    # Nodes per response (the entity and its neighbourhood); further edges are dropped.
+    graph_max_nodes: int = 200
+    # Literal values longer than this are shortened in the node label.
+    graph_literal_max_length: int = 60
 
     def merged(self, overrides: dict[str, Any] | None) -> DisplaySettings:
         """Return a copy with ``overrides`` applied. ``namespaces`` are merged, not replaced."""

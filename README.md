@@ -149,7 +149,9 @@ in lower case: `namespaces` (merged), `label_predicates`, `description_predicate
 `coordinate_paths`, `wkt_predicates`, `predicate_groups`, `skolem_uri_pattern`,
 `bn_label_predicate_paths`, `construct_query`, `max_inverse_subjects`,
 `show_inverse_relations`, `fetch_images`, `fetch_coordinates`, `fallback_languages`,
-`label_batch_size`, …
+`label_batch_size`, `show_graph_view`, `graph_include_predicates`,
+`graph_exclude_predicates`, `graph_include_inverse`, `graph_max_edges_per_predicate`,
+`graph_max_nodes`, `graph_literal_max_length`, …
 
 ### Documentation
 
@@ -175,6 +177,11 @@ Like ldview it shows:
   table with the predicate chain leading to it, and links from the parent table;
 - **inverse relations**, also through one or two intermediate blank nodes, with a
   link to the query editor when there are more than `max_inverse_subjects`;
+- a **Graph** tab: the entity's neighbourhood as an interactive graph (Cytoscape.js) —
+  resources as blue dots, literals as black dots with their value, blank nodes as grey dots,
+  which are collapsed into path edges (`p1 › p2`) unless "Show blank nodes" is checked.
+  Clicking a resource adds its neighbourhood, double-clicking opens its page. The data is
+  served as Cytoscape JSON by `/entity/graph.json?uri=<IRI>[&profile=…]`;
 - RDF downloads: `?format=turtle|json-ld|xml|nt` or an RDF `Accept` header; on the graph
   browser (`/spo`) this downloads the browsed triples, and on the query page (`/query`) the
   result of a CONSTRUCT query is serialized in the requested RDF format.
