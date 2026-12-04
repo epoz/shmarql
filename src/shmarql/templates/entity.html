@@ -294,7 +294,7 @@
                             "more": _('graph.more'),
                             "kind_uri": _('graph.kind_uri'), "kind_blank": _('graph.kind_blank'),
                             "kind_literal": _('graph.kind_literal'), "kind_more": _('graph.kind_more'),
-                            "select": _('graph.select_hint'),
+                            "select": _('graph.select_hint'), "legend_centre": _('graph.legend_centre'),
                             "total_limit": _('graph.total_limit', max=settings.graph_max_total_nodes)
                         } %}
                         <div class="entity-view-tabs" role="tablist">
@@ -309,6 +309,7 @@
                                 <button type="button" id="graph-reset" class="button-secondary">{{ _('graph.reset') }}</button>
                                 <span class="entity-graph-status" aria-live="polite"></span>
                             </div>
+                            <div class="entity-graph-legend" aria-label="{{ _('graph.legend') }}"></div>
                             <div class="entity-graph-body">
                                 <div id="entity-graph-canvas" class="entity-graph-canvas"></div>
                                 <aside class="entity-graph-info"><p class="entity-graph-muted">{{ _('graph.select_hint') }}</p></aside>

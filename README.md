@@ -151,7 +151,7 @@ in lower case: `namespaces` (merged), `label_predicates`, `description_predicate
 `show_inverse_relations`, `fetch_images`, `fetch_coordinates`, `fallback_languages`,
 `label_batch_size`, `show_graph_view`, `graph_include_predicates`,
 `graph_exclude_predicates`, `graph_include_inverse`, `graph_max_edges_per_predicate`,
-`graph_max_nodes`, `graph_max_total_nodes`, `graph_literal_max_length`, …
+`graph_max_nodes`, `graph_max_total_nodes`, `graph_literal_max_length`, `graph_styles`, …
 
 ### Documentation
 

@@ -382,6 +382,10 @@ class DisplaySettings:
     graph_max_total_nodes: int = 1000
     # Literal values longer than this are shortened in the node label.
     graph_literal_max_length: int = 60
+    # YAML file with the node colours and legend labels per class, IRI and IRI prefix
+    # (see entity/graph_styles.py); relative paths are resolved against the profiles file.
+    # Empty: the built-in DDB-EDM styles (entity/graph-styles.edm.yaml).
+    graph_styles: str = ""
 
     def merged(self, overrides: dict[str, Any] | None) -> DisplaySettings:
         """Return a copy with ``overrides`` applied. ``namespaces`` are merged, not replaced."""

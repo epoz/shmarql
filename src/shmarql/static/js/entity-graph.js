@@ -17,8 +17,9 @@
             'text-wrap': 'ellipsis', 'text-max-width': 150,
             'text-background-color': '#ffffff', 'text-background-opacity': 0.75,
             'text-background-padding': 1,
-            'width': 18, 'height': 18, 'background-color': '#2f54b2'
+            'width': 18, 'height': 18, 'background-color': '#6262a5'
         } },
+        { selector: 'node[color]', style: { 'background-color': 'data(color)' } },
         { selector: 'node[?centre]', style: {
             'width': 30, 'height': 30, 'background-color': '#233f86',
             'border-width': 3, 'border-color': '#f0b429', 'font-weight': 'bold', 'font-size': 12
@@ -58,6 +59,7 @@
     var tableParts = document.querySelectorAll('[data-table-part]');
     var canvas = document.getElementById('entity-graph-canvas');
     var info = view.querySelector('.entity-graph-info');
+    var legend = view.querySelector('.entity-graph-legend');
     var statusLine = view.querySelector('.entity-graph-status');
     var showBlank = document.getElementById('graph-show-blank');
     var showLiterals = document.getElementById('graph-show-literals');
@@ -70,6 +72,13 @@
     var loading = null;
     var expanded = {};
     var initialData = null;
+    var legendStyles = [];  // legend entries in the order the server gives them
+    var FIXED_SWATCHES = {
+        centre: { background: '#233f86', border: '3px solid #f0b429' },
+        literal: { background: '#111111' },
+        blank: { background: '#9aa0a6' },
+        more: { background: '#ffffff', border: '1px dashed #9aa0a6', radius: '3px' }
+    };
 
     function setStatus(message) {
         statusLine.textContent = message || '';
@@ -107,6 +116,10 @@
     // Returns the number of nodes left out because the graph reached maxTotalNodes.
     function merge(data, around) {
         var skipped = 0;
+        (data.legend || []).forEach(function (entry) {
+            var known = legendStyles.some(function (e) { return e.key === entry.key; });
+            if (!known) legendStyles.push(entry);
+        });
         cy.batch(function () {
             data.elements.nodes.forEach(function (node) {
                 if (cy.getElementById(node.data.id).nonempty()) return;
@@ -148,6 +161,36 @@
             cy.nodes('[kind = "more"]').forEach(function (node) {
                 node.toggleClass('hidden', node.connectedEdges().not('.hidden').empty());
             });
+        });
+        renderLegend();
+    }
+
+    // -- the legend: only what is on screen ----------------------------------------------------
+    function legendItem(label, swatch, title) {
+        var item = add(legend, 'span', null, 'entity-graph-legend-item');
+        var dot = add(item, 'span', null, 'entity-graph-swatch');
+        dot.style.background = swatch.background;
+        if (swatch.border) dot.style.border = swatch.border;
+        if (swatch.radius) dot.style.borderRadius = swatch.radius;
+        add(item, 'span', label);
+        if (title) item.title = title;
+    }
+
+    function renderLegend() {
+        var visible = cy.nodes().not('.hidden');
+        var used = {};
+        visible.forEach(function (node) {
+            if (node.data('style') && !node.data('centre')) used[node.data('style')] = true;
+        });
+        legend.textContent = '';
+        legendItem(text.legend_centre, FIXED_SWATCHES.centre);
+        legendStyles.forEach(function (entry) {
+            if (used[entry.key]) legendItem(entry.label, { background: entry.color }, entry.iri);
+        });
+        ['literal', 'blank', 'more'].forEach(function (kind) {
+            if (visible.filter('[kind = "' + kind + '"]').nonempty()) {
+                legendItem(text['kind_' + kind], FIXED_SWATCHES[kind]);
+            }
         });
     }
 
@@ -285,6 +328,7 @@
     resetButton.addEventListener('click', function () {
         if (!cy || !initialData) return;
         cy.elements().remove();
+        legendStyles = [];
         expanded = {};
         expanded[initialData.centre] = true;
         merge(JSON.parse(JSON.stringify(initialData)), null);

@@ -1,0 +1,32 @@
+# Built-in node colours and legend labels of the entity graph view, for DDB-EDM data.
+# Used when no profile sets `display: graph_styles: <file>`; a profile file replaces this one.
+# Format: see src/shmarql/entity/graph_styles.py and docs/profiles.md (Graph view).
+#
+# Palette (2026-12-04): edm:ProvidedCHO crimson from Ann's screenshot; the four class colours
+# are the morethemes "lighter" hues darkened or lightened for 9 px dots on white, checked for
+# colour-blind viewers against the fixed colours (entity #233f86/#f0b429, literal #111111,
+# blank node #9aa0a6). A fifth distinct hue would drop the worst colour-blind pair below the
+# validator's floor, so edm:TimeSpan, edm:WebResource, ore:Aggregation, edm:PhysicalThing and
+# untyped resources share the "other" indigo. Nodes keep their text labels: colour is never
+# the only cue.
+
+classes:                      # the order is the priority when a resource has several classes
+  http://www.europeana.eu/schemas/edm/ProvidedCHO:
+    color: "#9d1f3d"
+    label: Cultural heritage object
+  http://www.europeana.eu/schemas/edm/Agent:
+    color: "#ac5d11"
+    label: Agent
+  http://www.europeana.eu/schemas/edm/Event:
+    color: "#b374aa"
+    label: Event
+  http://www.w3.org/2004/02/skos/core#Concept:
+    color: "#50807d"
+    label: Concept
+  http://www.europeana.eu/schemas/edm/Place:
+    color: "#54a24b"
+    label: Place
+
+other:
+  color: "#6262a5"
+  label: Other (time span, web resource, aggregation, physical thing, untyped)

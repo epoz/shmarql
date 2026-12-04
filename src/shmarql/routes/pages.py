@@ -15,6 +15,7 @@ from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.plugins.sparql import prepareQuery
 
 from ..config import Settings
+from ..entity.graph_styles import GraphStylesError
 from ..entity.i18n import preferred_language
 from ..entity.negotiation import negotiate, serialize
 from ..entity.neighbourhood import build_neighbourhood
@@ -452,6 +453,9 @@ async def entity_graph(request: Request, uri: str = Query(""), profile: str = Qu
             graph_href=lambda u: state.entity_graph_href(u, target),
             preferred_lang=lang,
         )
+    except GraphStylesError as exc:
+        log.error("Entity graph view: %s", exc)
+        return JSONResponse({"error": str(exc)}, status_code=500)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     except ResourceNotFound as exc:

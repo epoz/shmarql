@@ -23,6 +23,7 @@ import nh3
 from rdflib import RDF, BNode, Graph, Literal, URIRef
 from rdflib.term import Node
 
+from .graph_styles import GraphStyles, load_graph_styles
 from .inverse import HOP1, HOP2
 from .labels import best_label
 from .settings import DisplaySettings
@@ -295,8 +296,9 @@ def complete_labels(
     labels: dict[str, str],
     types: dict[str, list[str]],
     settings: DisplaySettings,
+    styles: GraphStyles | None = None,
 ) -> dict[str, Any]:
-    """Fill in looked-up labels and types; fall back to the prefixed URI as label."""
+    """Fill in looked-up labels and types, and the node colours; add the legend."""
     for node in result["elements"]["nodes"]:
         data = node["data"]
         if data["kind"] != "uri":
@@ -305,6 +307,12 @@ def complete_labels(
             data["label"] = labels.get(data["uri"]) or _short(data["uri"], settings)
         if not data["types"] and data["uri"] in types:
             data["types"] = [{"uri": t, "short": _short(t, settings)} for t in types[data["uri"]]]
+        if styles is not None:
+            style = styles.style_for(data["uri"], [t["uri"] for t in data["types"]])
+            data["color"] = style.color
+            data["style"] = style.key
+    if styles is not None:
+        result["legend"] = styles.legend()
     return result
 
 
@@ -318,9 +326,10 @@ async def build_neighbourhood(
     """Query the profile and return the graph view elements for ``id_uri``.
 
     Raises ``ValueError`` for an invalid IRI and ``ResourceNotFound`` when the entity has
-    no triples, like the entity page.
+    no triples, like the entity page, and ``GraphStylesError`` for a broken styles file.
     """
     settings = source.settings
+    styles = load_graph_styles(settings.graph_styles)  # before any query: fail fast
     graph = await source.get_rdf_for_uri(id_uri)
     inverse_graph = inverse_counts = None
     if settings.graph_include_inverse:
@@ -343,4 +352,4 @@ async def build_neighbourhood(
         source.get_labels_for_uris([d["uri"] for d in uri_nodes if not d["label"]], preferred_lang),
         source.get_types_for_uris([d["uri"] for d in uri_nodes if not d["types"]]),
     )
-    return complete_labels(result, labels, types, settings)
+    return complete_labels(result, labels, types, settings, styles)

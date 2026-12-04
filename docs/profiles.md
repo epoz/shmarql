@@ -81,6 +81,7 @@ The **Graph** tab of the entity page draws the entity's neighbourhood from
 | `graph_max_nodes` | `200` | Nodes per response, i.e. per expansion |
 | `graph_max_total_nodes` | `1000` | Nodes in the browser across all expansions; past this, expanding stops until **Reset** |
 | `graph_literal_max_length` | `60` | Longer literal values are shortened in the node label |
+| `graph_styles` | built-in DDB-EDM styles | YAML file with node colours and legend labels (below); relative to the profiles file |
 
 ```yaml
 display:
@@ -89,6 +90,30 @@ display:
     - http://schema.org/creator
   graph_max_edges_per_predicate: 10
 ```
+
+#### Node colours: the styles file
+
+`graph_styles` names a YAML file that colours resources by class, by single IRI or by IRI
+prefix, and labels them in the legend. Without it, the built-in DDB-EDM styles
+(`src/shmarql/entity/graph-styles.edm.yaml`) apply; a profile's file replaces them entirely.
+
+```yaml
+classes:                  # rdf:type classes; the order is the priority
+  http://www.europeana.eu/schemas/edm/ProvidedCHO: {color: "#9d1f3d", label: Cultural heritage object}
+  http://www.europeana.eu/schemas/edm/Agent:       {color: "#ac5d11", label: Agent}
+instances:                # single resources; win over everything else
+  http://d-nb.info/gnd/118540238: {color: "#54a24b", label: Goethe}
+prefixes:                 # resources whose IRI starts with the prefix; the longest wins
+  http://d-nb.info/gnd/: {color: "#50807d", label: GND}
+other: {color: "#6262a5", label: Other resource}
+```
+
+A resource gets the style of its IRI, else of the longest matching prefix, else of its first
+class in `classes` order, else `other`. Colours are `#rrggbb`; a label defaults to the IRI.
+The current entity always keeps its blue dot with a yellow ring; literals (black), blank nodes
+(grey) and "+N" nodes have fixed styles. The legend shows only what is on screen. A malformed
+file makes `/entity/graph.json` answer 500 with the file and the problem; the file is read again
+when it changes.
 
 ## Story editor settings
 

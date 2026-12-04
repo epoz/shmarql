@@ -639,3 +639,21 @@
     .ldview .entity-graph-body { grid-template-columns: 1fr; }
     .ldview .entity-graph-canvas { height: 60vh; }
 }
+
+.ldview .entity-graph-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.85rem;
+}
+
+.ldview .entity-graph-legend-item { display: inline-flex; align-items: center; gap: 0.35rem; }
+
+.ldview .entity-graph-swatch {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    box-sizing: border-box;
+}

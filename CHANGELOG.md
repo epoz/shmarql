@@ -10,7 +10,9 @@
   `/entity/graph.json?uri=…`; the `graph_*` display settings (e.g.
   `graph_include_predicates`, `graph_max_edges_per_predicate`) shape it per profile, and
   `show_graph_view: false` turns it off. `graph_max_total_nodes` (1000) caps the nodes kept
-  in the browser across expansions; **Reset** returns to the first view. Uses a vendored Cytoscape.js 3.30.4, loaded only
+  in the browser across expansions; **Reset** returns to the first view. Resources are
+  coloured by class, single IRI or IRI prefix from a YAML styles file (`graph_styles`; built-in
+  DDB-EDM styles by default), with a legend of what is on screen. Uses a vendored Cytoscape.js 3.30.4, loaded only
   when the tab is opened.
 
 # 2026-11-29
