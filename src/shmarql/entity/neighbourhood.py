@@ -311,6 +311,8 @@ def complete_labels(
             style = styles.style_for(data["uri"], [t["uri"] for t in data["types"]])
             data["color"] = style.color
             data["style"] = style.key
+            data["shape"] = style.shape
+            data["hollow"] = style.hollow
     if styles is not None:
         result["legend"] = styles.legend()
     return result

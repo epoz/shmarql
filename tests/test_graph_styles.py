@@ -69,7 +69,21 @@ def test_legend_lists_instances_prefixes_classes_then_other():
         "label": "Person",
         "match": "class",
         "iri": PERSON,
+        "shape": "ellipse",
+        "hollow": False,
     }
+
+
+def test_shape_and_hollow_are_read():
+    styles = parse_graph_styles(
+        {
+            "classes": {PERSON: {"color": "#6262a5", "shape": "diamond"}},
+            "other": {"color": "#6262a5", "hollow": True},
+        }
+    )
+
+    assert styles.classes[0][1].shape == "diamond"
+    assert styles.other.hollow is True and styles.other.shape == "ellipse"
 
 
 def test_label_defaults_to_the_iri_and_other_to_the_builtin_default():
@@ -88,7 +102,9 @@ def test_label_defaults_to_the_iri_and_other_to_the_builtin_default():
         ({"classes": [PERSON]}, "mapping of IRIs"),
         ({"classes": {PERSON: "#ac5d11"}}, "expected a mapping"),
         ({"classes": {PERSON: {"color": "orange"}}}, "#rrggbb"),
-        ({"classes": {PERSON: {"color": "#ac5d11", "shape": "x"}}}, "unknown keys"),
+        ({"classes": {PERSON: {"color": "#ac5d11", "size": 3}}}, "unknown keys"),
+        ({"classes": {PERSON: {"color": "#ac5d11", "shape": "star"}}}, "'shape' must be one of"),
+        ({"classes": {PERSON: {"color": "#ac5d11", "hollow": "yes"}}}, "true or false"),
         ({"classes": {PERSON: {"color": "#ac5d11", "label": " "}}}, "non-empty"),
         ({"other": {"color": "#12345"}}, "#rrggbb"),
     ],
@@ -143,8 +159,17 @@ def test_builtin_edm_styles_cover_the_four_classes_and_the_cho():
     assert "class:http://www.w3.org/2004/02/skos/core#Concept" in keys
     assert styles.style_for("urn:x", [EDM + "ProvidedCHO"]).color == "#9d1f3d"
     assert styles.style_for("urn:x", [EDM + "TimeSpan"]).color == "#1199ee"
-    # web resources share the "other" colour (see the palette note in the file)
-    assert styles.style_for("urn:x", [EDM + "WebResource"]).key == "other"
+    # the indigo classes share a colour and differ by shape; untyped is a hollow circle
+    indigo = {
+        EDM + "WebResource": "round-rectangle",
+        "http://www.openarchives.org/ore/terms/Aggregation": "hexagon",
+        EDM + "PhysicalThing": "diamond",
+    }
+    for cls, shape in indigo.items():
+        style = styles.style_for("urn:x", [cls])
+        assert (style.color, style.shape, style.hollow) == ("#6262a5", shape, False)
+    untyped = styles.style_for("urn:x", [])
+    assert (untyped.key, untyped.color, untyped.hollow) == ("other", "#6262a5", True)
     assert BUILTIN_STYLES.is_file()
 
 
@@ -205,6 +230,7 @@ def test_graph_json_colours_nodes_and_sends_the_legend(settings, endpoint, tmp_p
     assert nodes[EX + "saskia"]["color"] == "#ac5d11"  # a schema:Person neighbour
     assert nodes[EX + "nightwatch"]["style"] == "instance:" + EX + "nightwatch"
     assert nodes[EX + "adams"]["style"] == "other"  # no class
+    assert nodes[EX + "saskia"]["shape"] == "ellipse" and nodes[EX + "saskia"]["hollow"] is False
     assert "color" not in next(n for n in nodes.values() if n["kind"] == "literal")
     assert [e["label"] for e in data["legend"]] == ["The painting", "Person", "Other resource"]
 

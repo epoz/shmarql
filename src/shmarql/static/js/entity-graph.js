@@ -20,8 +20,9 @@
             'width': 18, 'height': 18, 'background-color': '#6262a5'
         } },
         { selector: 'node[color]', style: { 'background-color': 'data(color)' } },
+        { selector: 'node[shape]', style: { 'shape': 'data(shape)' } },
         { selector: 'node[?centre]', style: {
-            'width': 30, 'height': 30, 'background-color': '#233f86',
+            'width': 30, 'height': 30, 'background-color': '#233f86', 'shape': 'ellipse',
             'border-width': 3, 'border-color': '#f0b429', 'font-weight': 'bold', 'font-size': 12
         } },
         { selector: 'node[kind = "literal"]', style: {
@@ -37,6 +38,10 @@
             'text-valign': 'center', 'text-margin-y': 0, 'text-background-opacity': 0
         } },
         { selector: 'node.expanded', style: { 'border-width': 2, 'border-color': '#233f86' } },
+        // after .expanded, so a hollow node keeps its coloured ring
+        { selector: 'node[?hollow][!centre]', style: {
+            'background-color': '#ffffff', 'border-width': 2, 'border-color': 'data(color)'
+        } },
         { selector: 'node.loading', style: { 'opacity': 0.4 } },
         { selector: 'node:selected', style: { 'overlay-color': '#2f54b2', 'overlay-opacity': 0.2 } },
         { selector: 'edge', style: {
@@ -166,12 +171,33 @@
     }
 
     // -- the legend: only what is on screen ----------------------------------------------------
+    // CSS for the node shapes of the styles file (graph_styles.SHAPES).
+    var SHAPE_CSS = {
+        'ellipse': { radius: '50%' },
+        'round-rectangle': { radius: '3px' },
+        'rectangle': { radius: '0' },
+        'hexagon': { radius: '0', clip: 'polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%)' },
+        'diamond': { radius: '0', clip: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)' },
+        'triangle': { radius: '0', clip: 'polygon(50% 0, 100% 100%, 0 100%)' }
+    };
+
+    function styleSwatch(entry) {
+        var shape = SHAPE_CSS[entry.shape] || SHAPE_CSS.ellipse;
+        return {
+            background: entry.hollow ? '#ffffff' : entry.color,
+            border: entry.hollow ? '2px solid ' + entry.color : null,
+            radius: shape.radius,
+            clip: shape.clip
+        };
+    }
+
     function legendItem(label, swatch, title) {
         var item = add(legend, 'span', null, 'entity-graph-legend-item');
         var dot = add(item, 'span', null, 'entity-graph-swatch');
         dot.style.background = swatch.background;
         if (swatch.border) dot.style.border = swatch.border;
         if (swatch.radius) dot.style.borderRadius = swatch.radius;
+        if (swatch.clip) dot.style.clipPath = swatch.clip;
         add(item, 'span', label);
         if (title) item.title = title;
     }
@@ -185,7 +211,7 @@
         legend.textContent = '';
         legendItem(text.legend_centre, FIXED_SWATCHES.centre);
         legendStyles.forEach(function (entry) {
-            if (used[entry.key]) legendItem(entry.label, { background: entry.color }, entry.iri);
+            if (used[entry.key]) legendItem(entry.label, styleSwatch(entry), entry.iri);
         });
         ['literal', 'blank', 'more'].forEach(function (kind) {
             if (visible.filter('[kind = "' + kind + '"]').nonempty()) {

@@ -101,15 +101,19 @@ prefix, and labels them in the legend. Without it, the built-in DDB-EDM styles
 classes:                  # rdf:type classes; the order is the priority
   http://www.europeana.eu/schemas/edm/ProvidedCHO: {color: "#9d1f3d", label: Cultural heritage object}
   http://www.europeana.eu/schemas/edm/Agent:       {color: "#ac5d11", label: Agent}
+  http://www.europeana.eu/schemas/edm/WebResource: {color: "#6262a5", label: Web resource, shape: round-rectangle}
 instances:                # single resources; win over everything else
   http://d-nb.info/gnd/118540238: {color: "#54a24b", label: Goethe}
 prefixes:                 # resources whose IRI starts with the prefix; the longest wins
   http://d-nb.info/gnd/: {color: "#50807d", label: GND}
-other: {color: "#6262a5", label: Other resource}
+other: {color: "#6262a5", label: Other resource, hollow: true}
 ```
 
 A resource gets the style of its IRI, else of the longest matching prefix, else of its first
 class in `classes` order, else `other`. Colours are `#rrggbb`; a label defaults to the IRI.
+Optional `shape` is one of `ellipse` (default), `round-rectangle`, `rectangle`, `hexagon`,
+`diamond`, `triangle`; `hollow: true` draws a ring in the colour around a white fill. Shapes tell
+classes apart that share a colour.
 The current entity always keeps its blue dot with a yellow ring; literals (black), blank nodes
 (grey) and "+N" nodes have fixed styles. The legend shows only what is on screen. A malformed
 file makes `/entity/graph.json` answer 500 with the file and the problem; the file is read again

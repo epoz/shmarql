@@ -9,7 +9,10 @@ A styles file has four optional sections; each entry maps an IRI (or IRI prefix)
       http://d-nb.info/gnd/118540238: {color: "#…", label: Goethe}
     prefixes:                 # resources whose IRI starts with the prefix; the longest wins
       http://d-nb.info/gnd/: {color: "#…", label: GND}
-    other: {color: "#6262a5", label: Other resource}
+    other: {color: "#6262a5", label: Other resource, hollow: true}
+
+``shape`` (optional) is one of ``SHAPES``, default ``ellipse``; ``hollow: true`` draws a ring
+in the colour around a white fill.
 
 A resource gets the style of its IRI (``instances``), else of the longest matching prefix,
 else of its first class in ``classes`` order, else ``other``. Without a configured file the
@@ -29,6 +32,8 @@ import yaml
 BUILTIN_STYLES = Path(__file__).with_name("graph-styles.edm.yaml")
 SECTIONS = ("classes", "instances", "prefixes", "other")
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+# Cytoscape.js node shapes that read well as small dots (the legend can draw these too).
+SHAPES = ("ellipse", "round-rectangle", "rectangle", "hexagon", "diamond", "triangle")
 DEFAULT_OTHER = {"color": "#6262a5", "label": "Other resource"}
 
 
@@ -43,14 +48,18 @@ class Style:
     label: str
     match: str  # "instance", "prefix", "class" or "other"
     iri: str = ""
+    shape: str = "ellipse"
+    hollow: bool = False  # a ring in the colour around a white fill
 
-    def legend_entry(self) -> dict[str, str]:
+    def legend_entry(self) -> dict[str, Any]:
         return {
             "key": self.key,
             "color": self.color,
             "label": self.label,
             "match": self.match,
             "iri": self.iri,
+            "shape": self.shape,
+            "hollow": self.hollow,
         }
 
 
@@ -73,7 +82,7 @@ class GraphStyles:
                 return style
         return self.other
 
-    def legend(self) -> list[dict[str, str]]:
+    def legend(self) -> list[dict[str, Any]]:
         """All styles in legend order: instances, prefixes, classes, other."""
         styles = [*self.instances.values()]
         styles += [s for _p, s in self.prefixes]
@@ -82,19 +91,26 @@ class GraphStyles:
         return [s.legend_entry() for s in styles]
 
 
-def _entry(value: Any, where: str, iri: str) -> tuple[str, str]:
+def _entry(value: Any, where: str, default_label: str) -> dict[str, Any]:
+    """The validated style attributes of one entry: color, label, shape, hollow."""
     if not isinstance(value, dict):
         raise GraphStylesError(f"{where}: expected a mapping with 'color' (and 'label')")
-    unknown = set(value) - {"color", "label"}
+    unknown = set(value) - {"color", "label", "shape", "hollow"}
     if unknown:
         raise GraphStylesError(f"{where}: unknown keys {sorted(unknown)}")
     color = value.get("color")
     if not isinstance(color, str) or not COLOR.match(color):
         raise GraphStylesError(f"{where}: 'color' must be a #rrggbb hex colour, got {color!r}")
-    label = value.get("label", iri)
+    label = value.get("label", default_label)
     if not isinstance(label, str) or not label.strip():
         raise GraphStylesError(f"{where}: 'label' must be a non-empty string")
-    return color.lower(), label.strip()
+    shape = value.get("shape", "ellipse")
+    if shape not in SHAPES:
+        raise GraphStylesError(f"{where}: 'shape' must be one of {SHAPES}, got {shape!r}")
+    hollow = value.get("hollow", False)
+    if not isinstance(hollow, bool):
+        raise GraphStylesError(f"{where}: 'hollow' must be true or false")
+    return {"color": color.lower(), "label": label.strip(), "shape": shape, "hollow": hollow}
 
 
 def _section(data: dict, name: str, match: str, source: str) -> list[tuple[str, Style]]:
@@ -104,8 +120,8 @@ def _section(data: dict, name: str, match: str, source: str) -> list[tuple[str, 
     result = []
     for iri, value in section.items():
         iri = str(iri)
-        color, label = _entry(value, f"{source}: {name} › {iri}", iri)
-        result.append((iri, Style(f"{match}:{iri}", color, label, match, iri)))
+        attrs = _entry(value, f"{source}: {name} › {iri}", iri)
+        result.append((iri, Style(key=f"{match}:{iri}", match=match, iri=iri, **attrs)))
     return result
 
 
@@ -118,14 +134,12 @@ def parse_graph_styles(data: Any, source: str = "graph styles") -> GraphStyles:
     unknown = set(data) - set(SECTIONS)
     if unknown:
         raise GraphStylesError(f"{source}: unknown sections {sorted(unknown)}; use {SECTIONS}")
-    other_color, other_label = _entry(
-        data.get("other") or DEFAULT_OTHER, f"{source}: other", DEFAULT_OTHER["label"]
-    )
+    other = _entry(data.get("other") or DEFAULT_OTHER, f"{source}: other", DEFAULT_OTHER["label"])
     return GraphStyles(
         instances=dict(_section(data, "instances", "instance", source)),
         prefixes=tuple(_section(data, "prefixes", "prefix", source)),
         classes=tuple(_section(data, "classes", "class", source)),
-        other=Style("other", other_color, other_label, "other"),
+        other=Style(key="other", match="other", **other),
     )
 
 
