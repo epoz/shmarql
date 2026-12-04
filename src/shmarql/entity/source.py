@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 
 from rdflib import Graph
 
 from ..profiles import Profile
 from ..sparql_client import SparqlClient, SparqlError
-from .labels import pick_by_language
+from .labels import language_variants, pick_by_language
 from .settings import DisplaySettings
 from .uri_utils import parse_wkt_geometry
 
@@ -98,24 +99,28 @@ class EntitySource:
         URIs are looked up in batches of ``label_batch_size``, a few batches at a time.
         """
         s = self.settings
-        uri_list = sorted(
-            {u for u in uris if isinstance(u, str) and u.startswith("http") and _safe(u)}
-        )
+        uri_list = sorted({u for u in uris if _is_iri(u)})
         if not uri_list or not s.label_predicates:
             return {}
-        languages = [""] + [lang for lang in [preferred_lang, *s.fallback_languages] if lang]
+        languages = [""]
+        for lang in [preferred_lang, *s.fallback_languages]:
+            if lang:
+                languages += language_variants(lang)
         lang_filter = ", ".join(
             f'"{_escape_string(lang.lower())}"' for lang in dict.fromkeys(languages)
         )
         semaphore = asyncio.Semaphore(4)
 
-        async def batch(chunk: list[str]) -> list[dict]:
+        async def batch(chunk: list[str], filtered: bool = True) -> list[dict]:
+            # The language filter keeps the result small on multilingual stores (Wikidata);
+            # resources without a label in those languages are asked again without it.
+            lang_line = f"  FILTER(LCASE(LANG(?l)) IN ({lang_filter}))\n" if filtered else ""
             query = (
                 "SELECT ?s ?p ?l WHERE {\n"
                 f"  VALUES ?s {{ {_values(chunk)} }}\n"
                 f"  VALUES ?p {{ {_values(s.label_predicates)} }}\n"
                 "  ?s ?p ?l .\n"
-                f"  FILTER(LCASE(LANG(?l)) IN ({lang_filter}))\n"
+                f"{lang_line}"
                 "}"
             )
             async with semaphore:
@@ -126,17 +131,24 @@ class EntitySource:
                     return []
 
         size = max(1, s.label_batch_size)
-        chunks = [uri_list[i : i + size] for i in range(0, len(uri_list), size)]
         candidates: dict[str, list[tuple]] = {}
-        for rows in await asyncio.gather(*(batch(chunk) for chunk in chunks)):
-            for row in rows:
-                subject = row.get("s", {}).get("value")
-                pred = row.get("p", {}).get("value")
-                label = row.get("l", {})
-                if subject and pred and label.get("value"):
-                    candidates.setdefault(subject, []).append(
-                        (pred, label.get("xml:lang"), label["value"])
-                    )
+
+        async def collect(uri_subset: list[str], filtered: bool) -> None:
+            chunks = [uri_subset[i : i + size] for i in range(0, len(uri_subset), size)]
+            for rows in await asyncio.gather(*(batch(chunk, filtered) for chunk in chunks)):
+                for row in rows:
+                    subject = row.get("s", {}).get("value")
+                    pred = row.get("p", {}).get("value")
+                    label = row.get("l", {})
+                    if subject and pred and label.get("value"):
+                        candidates.setdefault(subject, []).append(
+                            (pred, label.get("xml:lang"), label["value"])
+                        )
+
+        await collect(uri_list, filtered=True)
+        missing = [u for u in uri_list if u not in candidates]
+        if missing:
+            await collect(missing, filtered=False)
         labels: dict[str, str] = {}
         for subject, cands in candidates.items():
             picked = pick_by_language(
@@ -148,9 +160,7 @@ class EntitySource:
 
     async def get_types_for_uris(self, uris) -> dict[str, list[str]]:
         """The ``rdf:type`` values of each URI, looked up in batches like the labels."""
-        uri_list = sorted(
-            {u for u in uris if isinstance(u, str) and u.startswith("http") and _safe(u)}
-        )
+        uri_list = sorted({u for u in uris if _is_iri(u)})
         if not uri_list:
             return {}
         semaphore = asyncio.Semaphore(4)
@@ -419,6 +429,16 @@ WHERE {{
 
 def _escape_string(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _is_iri(value) -> bool:
+    """An absolute IRI with a scheme (http:, https:, urn:, ...) that is safe to put in a query."""
+    return (
+        isinstance(value, str)
+        and re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", value) is not None
+        and not value.startswith("_:")
+        and _safe(value)
+    )
 
 
 def _safe(uri: str) -> bool:

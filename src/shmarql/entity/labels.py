@@ -7,6 +7,28 @@ from collections.abc import Sequence
 from rdflib import Graph, Literal, URIRef
 from rdflib.term import Node
 
+# ISO 639-2 codes (bibliographic and terminology) found in library and archive data, mapped
+# to the ISO 639-1 codes that browsers send; e.g. DDB-EDM tags most labels "ger" or "deu".
+LANGUAGE_ALIASES: dict[str, str] = {
+    "ger": "de", "deu": "de", "eng": "en", "dut": "nl", "nld": "nl", "fre": "fr", "fra": "fr",
+    "ita": "it", "spa": "es", "lat": "la", "pol": "pl", "cze": "cs", "ces": "cs", "dan": "da",
+    "swe": "sv", "nor": "no", "por": "pt", "rus": "ru", "gre": "el", "ell": "el", "hun": "hu",
+}  # fmt: skip
+
+
+def normalise_language(lang: str | None) -> str | None:
+    """Lower-case ``lang`` and map an ISO 639-2 code to its ISO 639-1 code ("ger" -> "de")."""
+    if not lang:
+        return None
+    lang = lang.lower()
+    return LANGUAGE_ALIASES.get(lang, lang)
+
+
+def language_variants(lang: str) -> list[str]:
+    """``lang`` and every code that :func:`normalise_language` maps to the same language."""
+    base = normalise_language(lang) or ""
+    return [base, *sorted(code for code, target in LANGUAGE_ALIASES.items() if target == base)]
+
 
 def pick_by_language(
     candidates: list[tuple],
@@ -17,16 +39,17 @@ def pick_by_language(
     """Pick the best value from ``(predicate, lang, *value)`` tuples.
 
     Languages are tried in the order: preferred, untagged, ``fallback_languages``;
-    within a language the predicate priority order decides.
+    within a language the predicate priority order decides. ISO 639-2 tags count as their
+    ISO 639-1 code ("ger" as "de"). Without a match, the first candidate is returned.
     """
     lookup: dict[tuple[str, str | None], tuple] = {}
     for cand in candidates:
-        lookup.setdefault((cand[0], (cand[1] or "").lower() or None), cand[2:])
+        lookup.setdefault((cand[0], normalise_language(cand[1])), cand[2:])
     languages: list[str | None] = []
     if preferred_lang:
-        languages.append(preferred_lang.lower())
+        languages.append(normalise_language(preferred_lang))
     languages.append(None)
-    languages.extend(lang.lower() for lang in fallback_languages)
+    languages.extend(normalise_language(lang) for lang in fallback_languages)
     for lang in languages:
         for pred in predicates:
             if (pred, lang) in lookup:

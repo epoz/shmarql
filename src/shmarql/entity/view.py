@@ -208,7 +208,7 @@ def process_subject(
         obj_label = None
         if is_blank_obj:
             obj_label = find_label(o, is_blank_node=True)
-        elif object_labels and obj.startswith("http"):
+        elif object_labels and isinstance(o, URIRef):
             obj_label = object_labels.get(obj)
 
         is_literal = isinstance(o, Literal)
@@ -339,7 +339,6 @@ async def build_entity_view(
         str(o)
         for _s, p, o in graph
         if isinstance(o, URIRef)
-        and str(o).startswith("http")
         and p != RDF.type
         and str(p) not in image_preds
         and not is_blank_like(o, settings)

@@ -15,6 +15,14 @@
   DDB-EDM styles by default), with a legend of what is on screen. Uses a vendored Cytoscape.js 3.30.4, loaded only
   when the tab is opened.
 
+## Fixed
+
+- Labels of linked resources (entity tables and graph view) are also looked up for non-HTTP
+  IRIs such as `urn:edm:Place:…`, and ISO 639-2 language tags count as their ISO 639-1 code
+  (`ger` and `deu` as `de`, `eng` as `en`, …) when choosing a label. A resource without a label
+  in the preferred or fallback languages gets the label it has, whatever its tag, instead of
+  none (one extra query for those resources only).
+
 # 2026-11-29
 
 ## Added
