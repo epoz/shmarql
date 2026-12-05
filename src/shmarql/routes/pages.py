@@ -10,13 +10,15 @@ from collections.abc import Sequence
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.plugins.sparql import prepareQuery
 
 from ..config import Settings
+from ..entity.graph_styles import GraphStylesError
 from ..entity.i18n import preferred_language
 from ..entity.negotiation import negotiate, serialize
+from ..entity.neighbourhood import build_neighbourhood, build_predicate_page
 from ..entity.settings import DEFAULT_LABEL_PREDICATES
 from ..entity.source import EntitySource, ResourceNotFound
 from ..entity.uri_utils import shorten_uri
@@ -415,9 +417,81 @@ async def entity_page(
                 (name, "/entity?" + urlencode({**request.query_params, "format": key}))
                 for key, name in (("turtle", "Turtle"), ("json-ld", "JSON-LD"), ("xml", "RDF/XML"))
             ],
+            "graph_url": "/entity/graph.json?" + urlencode({"uri": uri, "profile": target.key}),
         }
     )
     return render(request, "entity.html", view)
+
+
+@router.get("/entity/graph.json", name="entity_graph")
+async def entity_graph(
+    request: Request,
+    uri: str = Query(""),
+    profile: str = Query(""),
+    expand: bool = Query(False),
+    predicate: str = Query(""),
+    direction: str = Query(""),
+    offset: int = Query(0, ge=0),
+):
+    """The entity graph view data: the neighbourhood of ``uri`` as Cytoscape.js elements.
+
+    ``expand=1`` marks a node the user expanded (smaller cap per predicate). With
+    ``predicate`` and ``direction`` (``out``/``in``) it returns the next neighbours of one
+    "+N" group instead, after the first ``offset`` that the browser already shows.
+    """
+    if site_login_required(request) and not authenticated(request):
+        return JSONResponse({"error": "login required"}, status_code=401)
+    state = get_state(request)
+    uri = uri.strip()
+    if not uri:
+        return JSONResponse({"error": "missing uri"}, status_code=400)
+    target = state.registry.get(profile) if profile else None
+    target = target or state.registry.for_uri(uri) or state.registry.default
+    if target is None:
+        return JSONResponse({"error": "no profile for this resource"}, status_code=404)
+    display = state.display_for(target)
+    if not display.show_graph_view:
+        return JSONResponse({"error": "the graph view is disabled"}, status_code=404)
+
+    lang = preferred_language(
+        request.headers.get("accept-language"),
+        state.settings.supported_languages,
+        state.settings.default_language,
+    )
+    source = EntitySource(state.client, target, display)
+    href = lambda u: state.entity_href(u, target)  # noqa: E731
+    graph_href = lambda u: state.entity_graph_href(u, target) + "&expand=1"  # noqa: E731
+
+    def page_href(parent: str, pred: str, page_direction: str) -> str:
+        params = {"uri": parent, "profile": target.key, "predicate": pred}
+        return "/entity/graph.json?" + urlencode({**params, "direction": page_direction})
+
+    try:
+        if predicate:
+            data = await build_predicate_page(
+                source, uri, predicate, direction, offset, href, graph_href, preferred_lang=lang
+            )
+        else:
+            data = await build_neighbourhood(
+                source,
+                uri,
+                href=href,
+                graph_href=graph_href,
+                preferred_lang=lang,
+                page_href=page_href,
+                expand=expand,
+            )
+    except SparqlError as exc:
+        log.warning("Entity graph view query failed: %s", exc)
+        return JSONResponse({"error": f"query failed: {exc}"}, status_code=502)
+    except GraphStylesError as exc:
+        log.error("Entity graph view: %s", exc)
+        return JSONResponse({"error": str(exc)}, status_code=500)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except ResourceNotFound as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    return JSONResponse(data)
 
 
 # -- Graph browser (/spo) ---------------------------------------------------------------------

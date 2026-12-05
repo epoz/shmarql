@@ -1,3 +1,51 @@
+# 2026-12-04
+
+## Added
+
+- The entity page (`/entity?uri=…`) has a **Graph** tab next to the property tables: an
+  interactive graph of the entity's neighbourhood (outgoing and incoming links, literals as
+  black dots, blank nodes as light grey dots). Blank nodes are collapsed into path edges
+  (`p1 › p2`) by default and can be shown with a toggle. Clicking a resource adds its
+  neighbourhood; double-clicking opens its entity page. The data comes from
+  `/entity/graph.json?uri=…`; the `graph_*` display settings (e.g.
+  `graph_include_predicates`, `graph_max_edges_per_predicate`) shape it per profile, and
+  `show_graph_view: false` turns it off. `graph_max_total_nodes` (1000) caps the nodes kept
+  in the browser across expansions; **Reset** returns to the first view. Resources are
+  coloured by class, single IRI or IRI prefix from a YAML styles file (`graph_styles`; built-in
+  DDB-EDM styles by default), with a legend of what is on screen. Uses a vendored Cytoscape.js 3.30.4, loaded only
+  when the tab is opened.
+
+- Progressive disclosure in the graph view: a node expanded by clicking it shows the first
+  `graph_expand_edges_per_predicate` (5) neighbours per property, and clicking a "+N" bubble
+  shows the next 5 of that property (`/entity/graph.json?…&predicate=…&direction=out|in&offset=…`),
+  so hubs no longer flood the view. The bubbles are a dot inside a ring in the colour
+  of the node they belong to, labelled "+N nodes".
+  While data loads, an hourglass badge sits on the canvas, the clicked node shows an
+  hourglass before its label, and the pointer turns into the busy cursor.
+  Nodes that do something when clicked (resources not yet expanded, "+N nodes" bubbles
+  that can load more) have a soft halo in their own colour, stronger on hover, with a hand
+  cursor; literals, blank nodes and expanded nodes have none.
+  An expanded node glides outward, away from the page's entity, and its new neighbours fan
+  out around it on the far side; the nodes already on screen keep their place.
+  Edge labels show only for the hovered or selected node (`graph_edge_labels: always` shows
+  them all), hovering a node fades everything but its direct neighbours, literals of expanded
+  nodes stay hidden unless "…also of expanded nodes" is ticked, **Tidy up** re-lays out what
+  is on screen, and **Export PNG** saves the whole graph.
+
+## Fixed
+
+- EDM and ORE IRIs are shortened to `edm:…` and `ore:…` (e.g. `edm:currentLocation`,
+  `ore:Aggregation`): both prefixes are now built-in namespaces.
+
+- Labels of linked resources (entity tables and graph view) are also looked up for non-HTTP
+  IRIs such as `urn:edm:Place:…`, and ISO 639-2 language tags count as their ISO 639-1 code
+  (`ger` and `deu` as `de`, `eng` as `en`, …) when choosing a label. A resource without a label
+  in the preferred or fallback languages gets the label it has, whatever its tag, instead of
+  none (one extra query for those resources only).
+- Time spans and other resources without a label but with begin/end values are labelled
+  "begin–end" (e.g. `1790–1832`, or `2018` when both are equal), from the new
+  `date_range_predicates` setting (default `edm:begin` / `edm:end`).
+
 # 2026-11-30
 
 ## Changed

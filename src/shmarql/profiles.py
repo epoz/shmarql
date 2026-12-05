@@ -147,10 +147,25 @@ class Profile:
             timeout=float(timeout) if timeout is not None else None,
             uri_prefixes=tuple(str(p) for p in prefixes),
             allow_update=bool(data.get("allow_update", False)),
-            display=dict(display),
+            display=resolve_display_paths(display, base_dir, f"Profile {name!r}"),
             sparnatural=sparnatural_path,
             graph_explorer=dict(graph_explorer),
         )
+
+
+def resolve_display_paths(display: dict[str, Any], base_dir: Path | None, owner: str) -> dict:
+    """Resolve file settings of ``display`` (``graph_styles``) against the profiles file folder."""
+    display = dict(display)
+    styles = display.get("graph_styles")
+    if styles is None or styles == "":
+        return display
+    if not isinstance(styles, str):
+        raise ProfileError(f"{owner}: 'graph_styles' must be a file path")
+    path = Path(styles)
+    if base_dir and not path.is_absolute():
+        path = base_dir / path
+    display["graph_styles"] = str(path)
+    return display
 
 
 class ProfileRegistry:
@@ -222,7 +237,11 @@ class ProfileRegistry:
         # A profile may also mark itself as default.
         marked = [entry.get("name") for entry in entries if entry.get("default") is True]
         default = default_override or data.get("default") or (marked[0] if marked else None)
-        return cls(profiles, default=default, display=data.get("display") or {})
+        display = data.get("display") or {}
+        if not isinstance(display, dict):
+            raise ProfileError("'display' must be a mapping")
+        display = resolve_display_paths(display, base_dir, "Global display settings")
+        return cls(profiles, default=default, display=display)
 
     # -- lookups ----------------------------------------------------------------
     def __iter__(self):

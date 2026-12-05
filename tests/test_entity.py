@@ -351,6 +351,11 @@ def test_pick_by_language_order():
     assert pick_by_language(cands[:2], preds, "fr", ["mul"]) == ("Hi-mul",)
     assert pick_by_language(cands[:1], preds, "fr", ["mul"]) == ("Hallo",)
     assert pick_by_language([], preds, "fr") is None
+    # ISO 639-2 tags match their ISO 639-1 code, in either direction
+    iso = [("http://p/label", "ger", "Deutsch"), ("http://p/label", "eng", "English")]
+    assert pick_by_language(iso, preds, "de") == ("Deutsch",)
+    assert pick_by_language(iso, preds, "en") == ("English",)
+    assert pick_by_language(iso, preds, "deu") == ("Deutsch",)
 
 
 def test_label_lookups_are_batched(settings, registry, endpoint):
@@ -363,5 +368,91 @@ def test_label_lookups_are_batched(settings, registry, endpoint):
     with TestClient(app) as c:
         html = entity(c, uri="http://example.org/adams").text
     label_queries = [q for q in endpoint.requests if q["query"].startswith("SELECT ?s ?p ?l")]
-    assert len(label_queries) == 2  # four referenced URIs, two per batch
+    filtered = [q for q in label_queries if "FILTER(LCASE(LANG" in q["query"]]
+    assert len(filtered) == 2  # four referenced URIs, two per batch
+    # Leiden has only a Dutch label: one unfiltered query for it alone
+    assert len(label_queries) == 3
     assert ">Saskia van Uylenburgh</a>" in html and ">Titus van Rijn</a>" in html
+    assert ">Leiden</a>" in html
+
+
+def test_labels_of_urn_iris_and_iso639_2_tags(settings, registry):
+    from fastapi.testclient import TestClient
+    from rdflib import Graph
+
+    from shmarql.main import create_app
+
+    g = Graph().parse(
+        data="""
+        @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+        <http://example.org/item> <http://example.org/place> <urn:edm:Place:1> ,
+                                                             <urn:edm:Place:2> .
+        <urn:edm:Place:1> skos:prefLabel "Dresden"@ger .
+        <urn:edm:Place:2> skos:prefLabel "Weimar"@deu , "Weimar (en)"@eng .
+        """,
+        format="turtle",
+    )
+    # German data: "de" as fallback language; the UI language is en or nl
+    registry.display["fallback_languages"] = ["de"]
+    app = create_app(settings, registry, transport=FakeSparqlEndpoint(g).transport)
+    with TestClient(app) as c:
+        en = entity(c, uri="http://example.org/item", headers={"Accept-Language": "en"}).text
+        nl = entity(c, uri="http://example.org/item", headers={"Accept-Language": "nl"}).text
+    # urn: IRIs are looked up; "eng" counts as "en", "deu" as "de"
+    assert ">Weimar (en)</a>" in en
+    assert ">Weimar</a>" in nl  # no Dutch label: the "de" fallback picks "deu"
+    # "ger" matches the "de" fallback in the query's language filter
+    assert ">Dresden</a>" in en and ">Dresden</a>" in nl
+
+
+def test_range_label_from_begin_and_end():
+    from shmarql.entity.labels import range_label
+
+    assert range_label(["1790"], ["1832"]) == "1790–1832"
+    assert range_label(["2018"], ["2018"]) == "2018"
+    assert range_label(["1790"], []) == "1790"
+    assert range_label([], ["1832"]) == "1832"
+    assert range_label([" "], []) is None
+    # several values: earliest begin, latest end
+    assert range_label(["1795", "1790"], ["1830", "1832"]) == "1790–1832"
+
+
+def test_time_spans_are_labelled_begin_to_end(settings, registry):
+    from fastapi.testclient import TestClient
+    from rdflib import Graph
+
+    from shmarql.main import create_app
+
+    g = Graph().parse(
+        data="""
+        @prefix edm: <http://www.europeana.eu/schemas/edm/> .
+        <http://example.org/event> a edm:Event ;
+            edm:occuredAt <urn:edm:TimeSpan:1> , <urn:edm:TimeSpan:2> .
+        <urn:edm:TimeSpan:1> a edm:TimeSpan ; edm:begin "1790" ; edm:end "1832" .
+        <urn:edm:TimeSpan:2> a edm:TimeSpan ; edm:begin "2018" ; edm:end "2018" .
+        """,
+        format="turtle",
+    )
+    app = create_app(settings, registry, transport=FakeSparqlEndpoint(g).transport)
+    with TestClient(app) as c:
+        table = entity(c, uri="http://example.org/event").text
+        heading = entity(c, uri="urn:edm:TimeSpan:1").text
+        graph = c.get("/entity/graph.json", params={"uri": "http://example.org/event"}).json()
+    assert ">1790–1832</a>" in table and ">2018</a>" in table
+    assert "<h1>1790–1832</h1>" in heading
+    labels = {n["data"]["id"]: n["data"]["label"] for n in graph["elements"]["nodes"]}
+    assert labels["urn:edm:TimeSpan:1"] == "1790–1832"
+    assert labels["urn:edm:TimeSpan:2"] == "2018"
+    # the event itself has no label property and keeps its IRI
+    assert labels["http://example.org/event"] == "http://example.org/event"
+
+
+def test_edm_and_ore_iris_are_shortened_by_default():
+    ns = DisplaySettings().namespaces
+
+    assert shorten_uri("http://www.europeana.eu/schemas/edm/currentLocation", ns) == {
+        "prefix": "edm:",
+        "local": "currentLocation",
+        "uri": "http://www.europeana.eu/schemas/edm/currentLocation",
+    }
+    assert shorten_uri("http://www.openarchives.org/ore/terms/Aggregation", ns)["prefix"] == "ore:"

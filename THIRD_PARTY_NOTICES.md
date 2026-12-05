@@ -14,6 +14,7 @@ following projects, which remain governed by their own licenses.
 | [Plotly.js](https://plotly.com/javascript/) 3.7.0 | `static/lodeon/vendor/plotly-3.7.0.min.js` | MIT |
 | [D3](https://d3js.org/) 7.9.0 | `static/lodeon/vendor/d3-7.9.0.min.js` | ISC |
 | [OpenSeadragon](https://openseadragon.github.io/) 6.0.2 | `static/lodeon/vendor/openseadragon-6.0.2.min.js` | BSD-3-Clause |
+| [Cytoscape.js](https://js.cytoscape.org/) 3.30.4 | `static/vendor/cytoscape/` | MIT |
 | [Leaflet](https://leafletjs.com/) and Leaflet.markercluster | `static/lodeon/vendor/leaflet/` | BSD-2-Clause / MIT |
 | [Verovio](https://www.verovio.org/) | `static/lodeon/verovio/verovio*.js`, `index.js` | LGPL-3.0 |
 | [SpessaSynth](https://github.com/spessasus/SpessaSynth) | `static/lodeon/verovio/spessasynth_processor.min.js` | Apache-2.0 |

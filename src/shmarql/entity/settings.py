@@ -48,6 +48,8 @@ DEFAULT_NAMESPACES: dict[str, str] = {
     "wikibase": "http://wikiba.se/ontology#",
     "pnv": "https://w3id.org/pnv#",
     "rico": "https://www.ica.org/standards/RiC/ontology#",
+    "edm": "http://www.europeana.eu/schemas/edm/",
+    "ore": "http://www.openarchives.org/ore/terms/",
 }
 
 DEFAULT_LABEL_PREDICATES = [
@@ -348,6 +350,14 @@ class DisplaySettings:
     fallback_languages: list[str] = field(default_factory=lambda: ["mul", "en"])
     # Number of URIs per label lookup query (lookups run concurrently).
     label_batch_size: int = 100
+    # Resources without a label but with begin/end values (time spans) are labelled
+    # "begin–end", or with one value when both are equal ("2018").
+    date_range_predicates: dict[str, list[str]] = field(
+        default_factory=lambda: {
+            "begin": ["http://www.europeana.eu/schemas/edm/begin"],
+            "end": ["http://www.europeana.eu/schemas/edm/end"],
+        }
+    )
     max_inverse_subjects: int = 20
     max_inverse_predicates: int = 10
     max_inverse_blank_hops: int = 2
@@ -356,6 +366,41 @@ class DisplaySettings:
     show_inverse_relations: bool = True
     fetch_images: bool = True
     fetch_coordinates: bool = True
+    # Entity graph view: the "Graph" tab on the entity page (served by /entity/graph.json).
+    show_graph_view: bool = True
+    # Predicates of the edges that start or end at the entity; empty means all of them.
+    # Edges inside a blank-node subtree follow the edge that leads into the subtree.
+    graph_include_predicates: list[str] = field(default_factory=list)
+    # Never drawn as edges, at any depth. rdf:type is shown on the nodes instead.
+    graph_exclude_predicates: list[str] = field(
+        default_factory=lambda: [
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+            "http://xmlns.com/foaf/0.1/depiction",
+            "http://schema.org/image",
+            "https://schema.org/image",
+            "http://schema.org/thumbnailUrl",
+            "https://schema.org/thumbnailUrl",
+            "http://www.wikidata.org/prop/direct/P18",
+        ]
+    )
+    graph_include_inverse: bool = True
+    # Edges kept per subject and predicate; the rest is summarised as one "+N" node.
+    graph_max_edges_per_predicate: int = 25
+    # The same for a node expanded by clicking it, and the page size of a "+N" click.
+    graph_expand_edges_per_predicate: int = 5
+    # Nodes per response (the entity and its neighbourhood); further edges are dropped.
+    graph_max_nodes: int = 200
+    # Nodes in the browser across all expansions; past this, expanding stops until a reset.
+    graph_max_total_nodes: int = 1000
+    # Literal values longer than this are shortened in the node label.
+    graph_literal_max_length: int = 60
+    # Edge labels (property names): "hover" shows them for the hovered or selected node's
+    # edges only, "always" on every edge.
+    graph_edge_labels: str = "hover"
+    # YAML file with the node colours and legend labels per class, IRI and IRI prefix
+    # (see entity/graph_styles.py); relative paths are resolved against the profiles file.
+    # Empty: the built-in DDB-EDM styles (entity/graph-styles.edm.yaml).
+    graph_styles: str = ""
 
     def merged(self, overrides: dict[str, Any] | None) -> DisplaySettings:
         """Return a copy with ``overrides`` applied. ``namespaces`` are merged, not replaced."""

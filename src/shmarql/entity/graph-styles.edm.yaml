@@ -1,0 +1,51 @@
+# Built-in node colours and legend labels of the entity graph view, for DDB-EDM data.
+# Used when no profile sets `display: graph_styles: <file>`; a profile file replaces this one.
+# Format: see src/shmarql/entity/graph_styles.py and docs/profiles.md (Graph view).
+#
+# Palette (2026-12-04): edm:ProvidedCHO crimson from Ann's screenshot; the four class colours
+# are the morethemes "lighter" hues darkened or lightened for 9 px dots on white, checked for
+# colour-blind viewers against the fixed colours (entity #233f86/#f0b429, literal #111111,
+# blank node #c4c8cc). edm:TimeSpan has sky blue #1199ee (not in "lighter", which has no blue;
+# Ann wanted a colour of its own), which passes the normal-vision and colour-blind floors against
+# all colours above. edm:WebResource, ore:Aggregation, edm:PhysicalThing and untyped resources
+# share the indigo, because further hues would fail the colour-blind check; a shape tells them
+# apart instead (untyped: a hollow circle, Ann 2026-12-04). Some old pairs
+# are borderline (Event vs blank grey, Concept vs Event), so nodes keep their text labels: colour
+# is never the only cue.
+
+classes:                      # the order is the priority when a resource has several classes
+  http://www.europeana.eu/schemas/edm/ProvidedCHO:
+    color: "#9d1f3d"
+    label: Cultural heritage object
+  http://www.europeana.eu/schemas/edm/Agent:
+    color: "#b374aa"
+    label: Agent
+  http://www.europeana.eu/schemas/edm/Event:
+    color: "#ac5d11"
+    label: Event
+  http://www.w3.org/2004/02/skos/core#Concept:
+    color: "#50807d"
+    label: Concept
+  http://www.europeana.eu/schemas/edm/Place:
+    color: "#54a24b"
+    label: Place
+  http://www.europeana.eu/schemas/edm/TimeSpan:
+    color: "#1199ee"
+    label: Time span
+  http://www.europeana.eu/schemas/edm/WebResource:
+    color: "#6262a5"
+    label: Web resource
+    shape: round-rectangle
+  http://www.openarchives.org/ore/terms/Aggregation:
+    color: "#6262a5"
+    label: Aggregation
+    shape: hexagon
+  http://www.europeana.eu/schemas/edm/PhysicalThing:
+    color: "#6262a5"
+    label: Physical thing
+    shape: diamond
+
+other:
+  color: "#6262a5"
+  label: Other or untyped resource
+  hollow: true

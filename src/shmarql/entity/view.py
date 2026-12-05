@@ -92,7 +92,12 @@ def process_subject(
 
     def find_label(node: Any, is_blank_node: bool = False) -> str | None:
         label = best_label(
-            graph, node, settings.label_predicates, preferred_lang, settings.fallback_languages
+            graph,
+            node,
+            settings.label_predicates,
+            preferred_lang,
+            settings.fallback_languages,
+            date_range=settings.date_range_predicates,
         )
         if label is None and is_blank_node:
             # Follow bn_label_predicate_paths to a node that has a label.
@@ -104,6 +109,7 @@ def process_subject(
                         settings.label_predicates,
                         preferred_lang,
                         settings.fallback_languages,
+                        date_range=settings.date_range_predicates,
                     )
                     if label is not None:
                         return label
@@ -208,7 +214,7 @@ def process_subject(
         obj_label = None
         if is_blank_obj:
             obj_label = find_label(o, is_blank_node=True)
-        elif object_labels and obj.startswith("http"):
+        elif object_labels and isinstance(o, URIRef):
             obj_label = object_labels.get(obj)
 
         is_literal = isinstance(o, Literal)
@@ -339,7 +345,6 @@ async def build_entity_view(
         str(o)
         for _s, p, o in graph
         if isinstance(o, URIRef)
-        and str(o).startswith("http")
         and p != RDF.type
         and str(p) not in image_preds
         and not is_blank_like(o, settings)
@@ -352,6 +357,7 @@ async def build_entity_view(
             settings.label_predicates,
             preferred_lang,
             settings.fallback_languages,
+            date_range=settings.date_range_predicates,
         )
         if label is not None:
             object_labels[uri] = label

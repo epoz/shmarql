@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 
 from rdflib import Graph
 
 from ..profiles import Profile
 from ..sparql_client import SparqlClient, SparqlError
-from .labels import pick_by_language
+from .labels import language_variants, pick_by_language, range_label
 from .settings import DisplaySettings
 from .uri_utils import parse_wkt_geometry
 
@@ -98,24 +99,28 @@ class EntitySource:
         URIs are looked up in batches of ``label_batch_size``, a few batches at a time.
         """
         s = self.settings
-        uri_list = sorted(
-            {u for u in uris if isinstance(u, str) and u.startswith("http") and _safe(u)}
-        )
+        uri_list = sorted({u for u in uris if _is_iri(u)})
         if not uri_list or not s.label_predicates:
             return {}
-        languages = [""] + [lang for lang in [preferred_lang, *s.fallback_languages] if lang]
+        languages = [""]
+        for lang in [preferred_lang, *s.fallback_languages]:
+            if lang:
+                languages += language_variants(lang)
         lang_filter = ", ".join(
             f'"{_escape_string(lang.lower())}"' for lang in dict.fromkeys(languages)
         )
         semaphore = asyncio.Semaphore(4)
 
-        async def batch(chunk: list[str]) -> list[dict]:
+        async def batch(chunk: list[str], filtered: bool = True) -> list[dict]:
+            # The language filter keeps the result small on multilingual stores (Wikidata);
+            # resources without a label in those languages are asked again without it.
+            lang_line = f"  FILTER(LCASE(LANG(?l)) IN ({lang_filter}))\n" if filtered else ""
             query = (
                 "SELECT ?s ?p ?l WHERE {\n"
                 f"  VALUES ?s {{ {_values(chunk)} }}\n"
                 f"  VALUES ?p {{ {_values(s.label_predicates)} }}\n"
                 "  ?s ?p ?l .\n"
-                f"  FILTER(LCASE(LANG(?l)) IN ({lang_filter}))\n"
+                f"{lang_line}"
                 "}"
             )
             async with semaphore:
@@ -126,17 +131,25 @@ class EntitySource:
                     return []
 
         size = max(1, s.label_batch_size)
-        chunks = [uri_list[i : i + size] for i in range(0, len(uri_list), size)]
         candidates: dict[str, list[tuple]] = {}
-        for rows in await asyncio.gather(*(batch(chunk) for chunk in chunks)):
-            for row in rows:
-                subject = row.get("s", {}).get("value")
-                pred = row.get("p", {}).get("value")
-                label = row.get("l", {})
-                if subject and pred and label.get("value"):
-                    candidates.setdefault(subject, []).append(
-                        (pred, label.get("xml:lang"), label["value"])
-                    )
+
+        async def collect(uri_subset: list[str], filtered: bool) -> None:
+            chunks = [uri_subset[i : i + size] for i in range(0, len(uri_subset), size)]
+            for rows in await asyncio.gather(*(batch(chunk, filtered) for chunk in chunks)):
+                for row in rows:
+                    subject = row.get("s", {}).get("value")
+                    pred = row.get("p", {}).get("value")
+                    label = row.get("l", {})
+                    if subject and pred and label.get("value"):
+                        candidates.setdefault(subject, []).append(
+                            (pred, label.get("xml:lang"), label["value"])
+                        )
+
+        await collect(uri_list, filtered=True)
+        missing = [u for u in uri_list if u not in candidates]
+        if missing:
+            await collect(missing, filtered=False)
+        unlabelled = [u for u in uri_list if u not in candidates]
         labels: dict[str, str] = {}
         for subject, cands in candidates.items():
             picked = pick_by_language(
@@ -144,7 +157,70 @@ class EntitySource:
             )
             if picked:
                 labels[subject] = picked[0]
+        if unlabelled:
+            labels.update(await self._date_range_labels(unlabelled))
         return labels
+
+    async def _date_range_labels(self, uris: list[str]) -> dict[str, str]:
+        """Labels "begin–end" for resources with begin/end values (``date_range_predicates``)."""
+        ranges = self.settings.date_range_predicates
+        role = {p: key for key in ("begin", "end") for p in ranges.get(key, [])}
+        if not role:
+            return {}
+        size = max(1, self.settings.label_batch_size)
+        values: dict[str, dict[str, list[str]]] = {}
+        for i in range(0, len(uris), size):
+            query = (
+                "SELECT ?s ?p ?v WHERE {\n"
+                f"  VALUES ?s {{ {_values(uris[i : i + size])} }}\n"
+                f"  VALUES ?p {{ {_values(list(role))} }}\n"
+                "  ?s ?p ?v .\n"
+                "}"
+            )
+            try:
+                rows = await self.client.bindings(self.profile, query)
+            except SparqlError as exc:
+                log.warning("Date range label lookup failed: %s", exc)
+                continue
+            for row in rows:
+                subject = row.get("s", {}).get("value")
+                key = role.get(row.get("p", {}).get("value", ""))
+                value = row.get("v", {}).get("value")
+                if subject and key and value:
+                    values.setdefault(subject, {"begin": [], "end": []})[key].append(value)
+        labels = {}
+        for subject, found in values.items():
+            label = range_label(found["begin"], found["end"])
+            if label:
+                labels[subject] = label
+        return labels
+
+    async def get_types_for_uris(self, uris) -> dict[str, list[str]]:
+        """The ``rdf:type`` values of each URI, looked up in batches like the labels."""
+        uri_list = sorted({u for u in uris if _is_iri(u)})
+        if not uri_list:
+            return {}
+        semaphore = asyncio.Semaphore(4)
+
+        async def batch(chunk: list[str]) -> list[dict]:
+            query = f"SELECT ?s ?t WHERE {{\n  VALUES ?s {{ {_values(chunk)} }}\n  ?s a ?t .\n}}"
+            async with semaphore:
+                try:
+                    return await self.client.bindings(self.profile, query)
+                except SparqlError as exc:
+                    log.warning("Type lookup failed: %s", exc)
+                    return []
+
+        size = max(1, self.settings.label_batch_size)
+        chunks = [uri_list[i : i + size] for i in range(0, len(uri_list), size)]
+        types: dict[str, list[str]] = {}
+        for rows in await asyncio.gather(*(batch(chunk) for chunk in chunks)):
+            for row in rows:
+                subject = row.get("s", {}).get("value")
+                type_uri = row.get("t", {}).get("value")
+                if subject and type_uri and type_uri not in types.setdefault(subject, []):
+                    types[subject].append(type_uri)
+        return types
 
     # -- paths ---------------------------------------------------------------------------
     @staticmethod
@@ -299,6 +375,44 @@ class EntitySource:
         images.sort(key=lambda x: (x["position"] is None, x["position"] or 0))
         return images
 
+    # -- one predicate, page by page (the graph view's "+N" nodes) -------------------------
+    async def get_predicate_page(
+        self, id_uri: str, predicate: str, direction: str, limit: int
+    ) -> Graph:
+        """The first ``limit`` triples of ``predicate`` from (out) or to (in) ``id_uri``."""
+        subject, pred = _iri(id_uri), _iri(predicate)
+        skolem = self.settings.skolem_uri_pattern
+        if direction == "out":
+            pattern, var = f"{subject} {pred} ?x .", "?x"
+            template = f"{subject} {pred} ?x ."
+            filt = ""
+        else:
+            pattern, var = f"?x {pred} {subject} .", "?x"
+            template = f"?x {pred} {subject} ."
+            filt = f'FILTER(!isBlank(?x) && !CONTAINS(STR(?x), "{skolem}"))'
+        query = (
+            f"CONSTRUCT {{ {template} }} WHERE {{\n"
+            f"  {{ SELECT DISTINCT {var} WHERE {{ {pattern} {filt} }} ORDER BY {var} LIMIT {int(limit)} }}\n"
+            f"  {pattern}\n}}"
+        )
+        return await self.client.construct(self.profile, query)
+
+    async def count_predicate(self, id_uri: str, predicate: str, direction: str) -> int:
+        """How many distinct resources (or values) ``predicate`` links to or from ``id_uri``."""
+        subject, pred = _iri(id_uri), _iri(predicate)
+        skolem = self.settings.skolem_uri_pattern
+        if direction == "out":
+            where = f"{subject} {pred} ?x ."
+        else:
+            where = f'?x {pred} {subject} . FILTER(!isBlank(?x) && !CONTAINS(STR(?x), "{skolem}"))'
+        rows = await self.client.bindings(
+            self.profile, f"SELECT (COUNT(DISTINCT ?x) AS ?n) WHERE {{ {where} }}"
+        )
+        try:
+            return int(rows[0]["n"]["value"])
+        except (IndexError, KeyError, ValueError):
+            return 0
+
     # -- inverse relations -------------------------------------------------------------------
     async def get_inverse_relations_counts(self, id_uri: str) -> dict[str, int] | None:
         query = f"""SELECT ?p (COUNT(DISTINCT ?s) AS ?count) WHERE {{
@@ -390,6 +504,16 @@ WHERE {{
 
 def _escape_string(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _is_iri(value) -> bool:
+    """An absolute IRI with a scheme (http:, https:, urn:, ...) that is safe to put in a query."""
+    return (
+        isinstance(value, str)
+        and re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", value) is not None
+        and not value.startswith("_:")
+        and _safe(value)
+    )
 
 
 def _safe(uri: str) -> bool:
