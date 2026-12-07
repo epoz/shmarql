@@ -5,7 +5,7 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS
 
 from shmarql.profiles import profile_key
-from shmarql.routes.pages import build_spo_query
+from shmarql.routes.pages import build_spo_query, render_browse_query
 
 from conftest import MAIN_ENDPOINT, OTHER_ENDPOINT
 
@@ -291,3 +291,76 @@ def test_build_spo_query_adds_the_object_label_optional():
 def test_build_spo_query_treats_bare_words_as_plain_literals():
     assert 'FILTER(?o = "Dutch painter")' in build_spo_query(o="Dutch painter")
     assert "FILTER" not in build_spo_query(o="_:b1")
+
+
+def test_render_browse_query_fills_the_position_placeholders():
+    # the {s}, {p} and {o} placeholders become the FILTER clause of the position, if any
+    template = "SELECT ?s ?p ?o WHERE { ?s ?p ?o . {s} {p} {o} }"
+    query = render_browse_query(template, s=REMBRANDT, o=SASKIA)
+    assert f"FILTER(?s = <{REMBRANDT}>)" in query
+    assert "FILTER(?p" not in query
+    assert f"FILTER(?o = <{SASKIA}>)" in query
+    assert "{s}" not in query and "{p}" not in query and "{o}" not in query
+
+
+def test_spo_page_uses_the_browse_query_template_from_the_profile(settings, endpoint):
+    # a profile display browse_query overrides the default browse query
+    from fastapi.testclient import TestClient
+
+    from shmarql.main import create_app
+    from shmarql.profiles import ProfileRegistry
+
+    registry = ProfileRegistry.from_data(
+        {
+            "default": "main",
+            "profiles": [
+                {
+                    "name": "main",
+                    "title": "Main store",
+                    "endpoint": MAIN_ENDPOINT,
+                    "display": {
+                        "browse_query": (
+                            "SELECT ?s ?p ?o\n"
+                            "WHERE {\n"
+                            "  ?s ?p ?o .\n"
+                            "  {s}\n"
+                            "  {p}\n"
+                            "  {o}\n"
+                            "}\n"
+                            "LIMIT 999"
+                        )
+                    },
+                }
+            ],
+        }
+    )
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        r = c.get("/spo", params={"s": REMBRANDT})
+        assert r.status_code == 200
+        # the custom query still returns the browsed triples
+        assert '<table class="sparql-results">' in r.text
+    query = spo_query(endpoint)
+    # the custom query is sent, without the object label OPTIONAL joins
+    assert query.startswith("SELECT ?s ?p ?o")
+    assert "OPTIONAL" not in query
+    assert "?label" not in query
+    # the s position filter is filled in, the others are left empty
+    assert f"FILTER(?s = <{REMBRANDT}>)" in query
+    assert "FILTER(?p" not in query and "FILTER(?o" not in query
+
+
+def test_spo_page_browse_query_template_keeps_the_filters():
+    template = "SELECT ?s ?p ?o WHERE { ?s ?p ?o . {s} {p} {o} }"
+    query = render_browse_query(template, s=REMBRANDT, p="http://schema.org/knows", o=SASKIA)
+    assert f"FILTER(?s = <{REMBRANDT}>)" in query
+    assert "FILTER(?p = <http://schema.org/knows>)" in query
+    assert f"FILTER(?o = <{SASKIA}>)" in query
+
+
+def test_display_settings_accept_the_browse_query_override():
+    from shmarql.entity.settings import DisplaySettings
+
+    settings = DisplaySettings().merged({"browse_query": "SELECT ?s ?p ?o WHERE { ?s ?p ?o . }"})
+    assert settings.browse_query == "SELECT ?s ?p ?o WHERE { ?s ?p ?o . }"
+    assert DisplaySettings().browse_query is None

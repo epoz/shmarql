@@ -345,6 +345,9 @@ class DisplaySettings:
     )
     construct_query: str = DEFAULT_CONSTRUCT_QUERY
     construct_query_simple: str = DEFAULT_CONSTRUCT_QUERY_SIMPLE
+    # SPARQL query template for the /spo graph browser (the "browse"); when set it replaces
+    # the default query (?s ?p ?o with the position filters and the object labels).
+    browse_query: str | None = None
     # Languages tried, in order, after the user's preferred language and untagged
     # literals when picking a label/description ("mul" is used by Wikidata).
     fallback_languages: list[str] = field(default_factory=lambda: ["mul", "en"])

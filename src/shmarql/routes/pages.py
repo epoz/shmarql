@@ -76,18 +76,39 @@ def _sparql_term(value: str) -> str | None:
     return f"<{text}>"
 
 
+def _position_filter(var: str, value: str) -> str:
+    """The FILTER clause for one position, or ``""`` if the position has no usable filter."""
+    text = (value or "").strip()
+    if not text:
+        return ""
+    term = _sparql_term(text)
+    if term is None:
+        return ""
+    return f"FILTER(?{var} = {term})"
+
+
+def _position_filters(s: str, p: str, o: str) -> list[str]:
+    """The FILTER clauses for the provided positions, in ``s``, ``p``, ``o`` order."""
+    values: dict[str, str] = {"s": s, "p": p, "o": o}
+    clauses = [_position_filter(var, values[var]) for var in SPO_POSITIONS]
+    return [clause for clause in clauses if clause]
+
+
+def render_browse_query(template: str, s: str = "", p: str = "", o: str = "") -> str:
+    """Fill the ``{s}``, ``{p}`` and ``{o}`` placeholders of a browse query template with the
+    FILTER clause of the corresponding position (nothing if that position is not filtered)."""
+    values: dict[str, str] = {"s": s, "p": p, "o": o}
+    for var in SPO_POSITIONS:
+        template = template.replace("{" + var + "}", _position_filter(var, values[var]))
+    return template
+
+
 def build_spo_query(
     s: str = "", p: str = "", o: str = "", label_predicates: Sequence[str] | None = None
 ) -> str:
     """Build the browse query: a BGP ``?s ?p ?o`` with one FILTER per provided position, plus an
     OPTIONAL join that fetches the label of the object (``?o``) when it has one."""
-    filters: list[str] = []
-    values: dict[str, str] = {"s": s, "p": p, "o": o}
-    for var in SPO_POSITIONS:
-        term = _sparql_term(values[var]) if (values[var] or "").strip() else None
-        if term is None:
-            continue
-        filters.append(f"FILTER(?{var} = {term})")
+    filters = _position_filters(s, p, o)
     if label_predicates is None:
         label_preds = list(DEFAULT_LABEL_PREDICATES)
     else:
@@ -514,7 +535,11 @@ async def spo_page(
         return render(request, "error.html", {"message_key": "error.no_profile", "uri": ""}, 404)
 
     display = state.display_for(target)
-    query = build_spo_query(s, p, o, display.label_predicates)
+    if display.browse_query:
+        # The profile overrides the browse query with its own template.
+        query = render_browse_query(display.browse_query, s, p, o)
+    else:
+        query = build_spo_query(s, p, o, display.label_predicates)
     log.debug(query)
     try:
         results = await state.client.select(target, query)

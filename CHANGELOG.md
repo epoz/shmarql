@@ -1,3 +1,13 @@
+# 2026-12-07
+
+## Added
+
+- The `/spo` graph browser (the "Browse" page) can use a different SPARQL query per profile
+  with the new `browse_query` display setting (global or per profile), like the entity
+  viewer's `construct_query`. The query is a template whose `{s}`, `{p}` and `{o}`
+  placeholders are replaced by the FILTER clause of the position, so a store where the
+  default query's object label lookups time out can use e.g. a plain `?s ?p ?o` query.
+
 # 2026-12-04
 
 ## Added

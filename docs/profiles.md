@@ -63,8 +63,8 @@ out of the box.
 The `display` mappings accept the settings of
 `src/shmarql/entity/settings.py` (ported from ldview), e.g. `namespaces`,
 `label_predicates`, `description_predicates`, `image_predicates`,
-`coordinate_paths`, `predicate_groups`, `construct_query`, `skolem_uri_pattern`,
-`max_inverse_subjects`, `show_inverse_relations`, `fetch_images`.
+`coordinate_paths`, `predicate_groups`, `construct_query`, `browse_query`,
+`skolem_uri_pattern`, `max_inverse_subjects`, `show_inverse_relations`, `fetch_images`.
 
 `label_predicates` lists the properties that give a resource's label, in priority order
 (default: `skos:prefLabel`, `rdfs:label`, `dcterms:title`, `dc:title`, `schema:name`,
@@ -73,6 +73,30 @@ their ISO 639-1 code; add your data's language to `fallback_languages` (e.g. `[d
 to prefer it after the UI language. A resource without a label but with begin/end values gets
 "begin–end" (or one value when both are equal) from `date_range_predicates`, by default
 `{begin: [edm:begin], end: [edm:end]}` as full IRIs.
+
+### Graph browser query
+
+The same `display` settings apply to the /spo graph browser (the "Browse" page). By default
+the browser queries `?s ?p ?o` with one FILTER per provided position and fetches the object
+labels through OPTIONAL joins; on a really large store that is too slow. Set `browse_query`
+to a query template to use a different SPARQL query, replacing the default query
+entirely. The `{s}`, `{p}` and `{o}` placeholders are replaced by the FILTER clause of the
+corresponding position (nothing if that position is not filtered):
+
+```yaml
+display:
+  browse_query: |
+    SELECT ?s ?p ?o
+    WHERE {
+      ?s ?p ?o .
+      {s}
+      {p}
+      {o}
+    }
+    LIMIT 999
+```
+
+To keep the default query but drop the object label lookups, set `label_predicates: []`.
 
 ### Graph view
 
