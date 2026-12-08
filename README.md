@@ -163,6 +163,11 @@ first heading. Python-Markdown with tables, footnotes, `attr_list`, `md_in_html`
 syntax highlighting and pymdownx admonitions/details/tabs is used. SPARQL code
 blocks (` ```sparql `) get a "▶ run" link to the query page.
 
+Every `*.ipynb` file below `DOCS_PATH` is a page as well: `guide/demo.ipynb` →
+`/guide/demo`, and `/guide/demo.ipynb` redirects to `/guide/demo`. It is rendered
+to HTML (markdown cells as on Markdown pages, code cells with syntax highlighting,
+outputs shown next to the input) and listed in the navigation like a Markdown page.
+
 ### Entity viewer
 
 `/entity?uri=<IRI>[&profile=<key or name>]` looks the IRI up in the given profile,

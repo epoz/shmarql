@@ -8,9 +8,15 @@ Every `*.md` file below `DOCS_PATH` becomes a page:
 | `guide.md` | `/guide` |
 | `guide/index.md` | `/guide/` |
 
-Links to other Markdown files (`[setup](guide/setup.md)`) are rewritten to these
-URLs, and other files (images, downloads) are served as they are. The page title
-comes from a `title:` in the YAML front matter or from the first `# Heading`.
+Every `*.ipynb` file is a page as well: `guide/demo.ipynb` → `/guide/demo`, and
+`/guide/demo.ipynb` redirects to `/guide/demo`.
+
+Links to other Markdown or Notebook files (`[setup](guide/setup.md)` or
+`[demo](guide/demo.ipynb)`) are rewritten to these URLs, and other files
+(images, downloads) are served as they are. The page title comes from a
+`title:` in the YAML front matter or from the first `# Heading` (for a
+notebook: its `name`/`title` metadata, else the first `# Heading` of its
+markdown cells).
 
 ## Special Blocks for queries 
 

@@ -1,3 +1,15 @@
+# 2026-12-08
+
+## Added
+
+- Jupyter Notebook (`.ipynb`) files below `DOCS_PATH` are documentation pages, like
+  Markdown files: `guide/demo.ipynb` → `/guide/demo`, and `/guide/demo.ipynb`
+  redirects to `/guide/demo`. Notebooks are listed in the navigation and rendered
+  to HTML (markdown cells as on Markdown pages, code cells with Pygments syntax
+  highlighting, outputs shown next to the input). Links to `.ipynb` files are
+  rewritten to the clean URLs, and a notebook can be made viewable without a login
+  with top-level `"access": "public"`.
+
 # 2026-12-07
 
 ## Added

@@ -201,11 +201,19 @@ class AdmonitionExtension(Extension):
         md.parser.blockprocessors.register(AdmonitionProcessor(md.parser), "admonition", 105)
 
 
+# Documentation source suffixes whose clean URL (without the extension) is served.
+DOC_SUFFIXES = (".md", ".ipynb")
+
+
 def rewrite_md_link(href: str) -> str:
     parts = urlsplit(href)
-    if parts.scheme or parts.netloc or not parts.path.endswith(".md"):
+    if parts.scheme or parts.netloc or not parts.path.endswith(DOC_SUFFIXES):
         return href
-    path = parts.path[: -len(".md")]
+    path = parts.path
+    for suffix in DOC_SUFFIXES:
+        if path.endswith(suffix):
+            path = path[: -len(suffix)]
+            break
     if path == "index" or path.endswith("/index") or path.lower().endswith("readme"):
         path = path[: -len(path.rsplit("/", 1)[-1])] or "./"
     return urlunsplit(("", "", path, parts.query, parts.fragment))

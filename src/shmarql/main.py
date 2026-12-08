@@ -19,6 +19,7 @@ from .docs_site import DocsSite
 from .entity.settings import DisplaySettings
 from .lodeon import StoryRenderer
 from .markdown_render import MarkdownRenderer
+from .notebook_render import NotebookRenderer
 from .profiles import ProfileRegistry
 from .routes import auth, lodeon_api, lodeon_editor, pages, sparql
 from .sparql_client import SparqlClient
@@ -76,12 +77,14 @@ def create_app(
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
+    markdown_renderer = MarkdownRenderer(StoryRenderer(settings.lodeon_config_path))
     app.state.shmarql = AppState(
         settings=settings,
         registry=registry,
         client=client,
         docs=DocsSite(settings.docs_path),
-        markdown=MarkdownRenderer(StoryRenderer(settings.lodeon_config_path)),
+        markdown=markdown_renderer,
+        notebook=NotebookRenderer(markdown_renderer),
         display=DisplaySettings().merged(registry.display),
         http=http,
     )

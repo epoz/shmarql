@@ -19,6 +19,7 @@ from .docs_site import DocsSite
 from .entity.i18n import preferred_language, translator
 from .entity.settings import DisplaySettings
 from .markdown_render import MarkdownRenderer
+from .notebook_render import NotebookRenderer
 from .profiles import Profile, ProfileRegistry
 from .sparql_client import SparqlClient
 
@@ -36,6 +37,7 @@ class AppState:
     client: SparqlClient
     docs: DocsSite
     markdown: MarkdownRenderer
+    notebook: NotebookRenderer
     display: DisplaySettings
     # General-purpose HTTP client (e.g. embed metadata lookups for the editor).
     http: httpx.AsyncClient

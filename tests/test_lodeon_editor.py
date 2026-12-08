@@ -324,6 +324,17 @@ def test_public_docs_page_is_accessible_without_login(editor, docs):
     assert "Public" in r.text
 
 
+def test_public_notebook_is_accessible_without_login(editor, docs):
+    """A notebook with top-level ``access: public`` is viewable without a login."""
+    (docs / "public.ipynb").write_text(
+        json.dumps({"access": "public", "cells": [], "metadata": {}}),
+        encoding="utf-8",
+    )
+    r = editor.get("/public", follow_redirects=False)
+    assert r.status_code == 200
+    assert "public.ipynb" in r.text
+
+
 def test_public_docs_page_media_is_accessible_without_login(editor, docs):
     """Media of a publicly accessible docs page are served without a login."""
     story = docs / "public"

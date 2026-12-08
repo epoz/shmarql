@@ -594,9 +594,12 @@ async def docs_page(request: Request, path: str = ""):
         return RedirectResponse(resolution.location, status_code=301)
     if resolution.kind == "file" and resolution.path:
         return FileResponse(resolution.path)
-    if resolution.kind == "markdown" and resolution.path:
-        text = resolution.path.read_text(encoding="utf-8")
-        page = state.markdown.render(text, fallback_title=resolution.path.stem)
+    if resolution.kind in ("markdown", "notebook") and resolution.path:
+        if resolution.kind == "markdown":
+            text = resolution.path.read_text(encoding="utf-8")
+            page = state.markdown.render(text, fallback_title=resolution.path.stem)
+        else:
+            page = state.notebook.render(resolution.path)
         current_url = state.docs.url_of(resolution.path)
         default_profile = state.registry.default
         return render(

@@ -175,6 +175,37 @@ def test_rewrite_md_link():
     assert rewrite_md_link("image.png") == "image.png"
 
 
+# -- Jupyter Notebooks -------------------------------------------------------------------------
+def test_notebook_renders_as_html_page(client):
+    r = client.get("/guide/walkthrough")
+    assert r.status_code == 200
+    assert "text/html" in r.headers["content-type"]
+    # the notebook title (metadata name) and its content are rendered
+    assert "Walkthrough" in r.text
+    assert "hello from the notebook" in r.text
+    assert '<div class="notebook-cell' in r.text
+    # the notebook is in the navigation, at its clean URL
+    assert '<a href="/guide/walkthrough">Walkthrough</a>' in r.text
+    # The docs footer shows the notebook source file being rendered.
+    assert '<span class="site-footer-source">guide/walkthrough.ipynb</span>' in r.text
+
+
+def test_notebook_extension_redirects(client):
+    r = client.get("/guide/walkthrough.ipynb", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/guide/walkthrough"
+
+
+def test_index_links_to_notebooks_are_rewritten(client):
+    r = client.get("/")
+    assert 'href="guide/walkthrough"' in r.text
+
+
+def test_rewrite_md_link_handles_ipynb():
+    assert rewrite_md_link("page.ipynb") == "page"
+    assert rewrite_md_link("dir/index.ipynb#x") == "dir/#x"
+    assert rewrite_md_link("index.ipynb") == "./"
+
+
 def test_docs_site_titles_and_urls():
     site = DocsSite(FIXTURES / "docs")
     assert site.title_of(FIXTURES / "docs" / "index.md") == "Test Home"

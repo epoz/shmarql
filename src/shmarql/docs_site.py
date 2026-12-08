@@ -1,22 +1,25 @@
-"""A directory of Markdown files served as a documentation site.
+"""A directory of Markdown and Jupyter Notebook files served as a documentation site.
 
 URL mapping (``DOCS_PATH`` is the root directory):
 
 * ``/``            -> ``index.md`` (or ``README.md``)
-* ``/guide``       -> ``guide.md``
+* ``/guide``       -> ``guide.md`` (or ``guide.ipynb``)
 * ``/guide/``      -> ``guide/index.md`` (``/guide`` redirects here when there's no guide.md)
 * ``/guide.md``    -> redirects to ``/guide``
+* ``/guide.ipynb`` -> redirects to ``/guide``
 * any other existing file (images, story assets, ...) is served as-is.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .lodeon import extract_front_matter
 from .markdown_render import markdown_title
+from .notebook_render import load_notebook, notebook_title
 
 log = logging.getLogger("shmarql.docs")
 
@@ -28,7 +31,7 @@ PUBLIC_ACCESS = "public"
 
 @dataclass
 class Resolution:
-    kind: str  # "markdown" | "file" | "redirect" | "missing"
+    kind: str  # "markdown" | "notebook" | "file" | "redirect" | "missing"
     path: Path | None = None
     location: str = ""
 
@@ -93,9 +96,21 @@ class DocsSite:
                 return Resolution("redirect", location="/" + clean)
             return Resolution("missing")
 
+        if url_path.endswith(".ipynb"):
+            if target.is_file():
+                clean = url_path[: -len(".ipynb")]
+                name = clean.rsplit("/", 1)[-1]
+                if name in ("index", "README", "readme"):
+                    clean = clean[: -len(name)]
+                return Resolution("redirect", location="/" + clean)
+            return Resolution("missing")
+
         md_file = self._safe(self.root / f"{url_path}.md")
         if md_file and md_file.is_file():
             return Resolution("markdown", md_file)
+        nb_file = self._safe(self.root / f"{url_path}.ipynb")
+        if nb_file and nb_file.is_file():
+            return Resolution("notebook", nb_file)
         if target.is_dir():
             if self._index_of(target):
                 return Resolution("redirect", location="/" + url_path + "/")
@@ -106,16 +121,31 @@ class DocsSite:
 
     # -- access -----------------------------------------------------------------------
     def access_of(self, path: Path) -> str:
-        """The ``access`` front matter of the markdown document at ``path`` (``public`` or empty)."""
+        """The ``access`` front matter of the documentation file at ``path``
+        (``public`` or empty)."""
         try:
-            meta, _body = extract_front_matter(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             return ""
+        if path.suffix == ".ipynb":
+            # A notebook carries its access front matter in a top-level "access" key
+            # (or in its metadata).
+            try:
+                data = json.loads(text)
+            except ValueError:
+                return ""
+            if not isinstance(data, dict):
+                return ""
+            access = data.get("access")
+            if access is None and isinstance(data.get("metadata"), dict):
+                access = data["metadata"].get("access")
+            return str(access).strip().lower() if access is not None else ""
+        meta, _body = extract_front_matter(text)
         access = meta.get("access")
         return str(access).strip().lower() if access is not None else ""
 
     def _owner_page(self, path: Path) -> Path | None:
-        """The markdown page owning a docs file (the index of its directory), if any."""
+        """The documentation page owning a docs file (the index of its directory), if any."""
         directory = path.parent
         root = self.root.resolve()
         while True:
@@ -132,13 +162,13 @@ class DocsSite:
     def is_public(self, url_path: str) -> bool:
         """Whether a documentation URL may be viewed without a login.
 
-        Markdown pages with front matter ``access: public`` are public; every other page
-        (and the media files of private pages) requires a login.
+        Documentation pages (Markdown or Notebook) with ``access: public`` are public;
+        every other page (and the media files of private pages) requires a login.
         """
         if not self.exists:
             return False
         resolution = self.resolve(url_path)
-        if resolution.kind == "markdown":
+        if resolution.kind in ("markdown", "notebook"):
             return resolution.path is not None and self.access_of(resolution.path) == PUBLIC_ACCESS
         if resolution.kind == "redirect":
             return self.is_public(resolution.location)
@@ -158,9 +188,13 @@ class DocsSite:
             return cached[1]
         fallback = path.stem if path.name not in INDEX_NAMES else path.parent.name or "Home"
         try:
-            meta, body = extract_front_matter(path.read_text(encoding="utf-8"))
-            title = markdown_title(meta, body, fallback.replace("-", " ").replace("_", " "))
-        except (OSError, UnicodeDecodeError):
+            if path.suffix == ".ipynb":
+                nb = load_notebook(path)
+                title = notebook_title(nb, fallback=fallback)
+            else:
+                meta, body = extract_front_matter(path.read_text(encoding="utf-8"))
+                title = markdown_title(meta, body, fallback.replace("-", " ").replace("_", " "))
+        except (OSError, UnicodeDecodeError, ValueError):
             title = fallback
         self._title_cache[path] = (mtime, title)
         return title
@@ -170,7 +204,7 @@ class DocsSite:
         if path.name in INDEX_NAMES:
             parent = rel[: -len(path.name)]
             return "/" + parent
-        return "/" + rel[: -len(".md")]
+        return "/" + rel[: -len(path.suffix)]
 
     def source_path_of(self, path: Path) -> str:
         """The documentation-relative path of a documentation file, e.g. ``guide/setup.md``."""
@@ -221,7 +255,7 @@ class DocsSite:
         for entry in entries:
             if entry.name.startswith((".", "_")):
                 continue
-            if entry.is_file() and entry.suffix == ".md":
+            if entry.is_file() and entry.suffix in (".md", ".ipynb"):
                 if entry.name in INDEX_NAMES and directory != self.root:
                     continue  # represented by the section itself
                 if entry.name in INDEX_NAMES:
