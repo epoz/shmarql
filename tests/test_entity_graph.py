@@ -420,3 +420,114 @@ def test_edge_labels_setting_reaches_the_page(settings, endpoint):
     with TestClient(app) as c:
         html = c.get("/entity", params={"uri": REMBRANDT}).text
     assert 'data-edge-labels="always"' in html
+
+
+# -- images of objects in the details panel ------------------------------------------------------
+EDM_NS = "http://www.europeana.eu/schemas/edm/"
+OBJECTS = """
+@prefix edm: <http://www.europeana.eu/schemas/edm/> .
+@prefix ore: <http://www.openarchives.org/ore/terms/> .
+@prefix ex: <http://example.org/> .
+ex:person a edm:Agent ; ex:made ex:cho1, ex:cho2, ex:cho3 .
+ex:cho1 a edm:ProvidedCHO . ex:cho2 a edm:ProvidedCHO . ex:cho3 a edm:ProvidedCHO .
+<urn:agg:1> a ore:Aggregation ; edm:aggregatedCHO ex:cho1 ;
+    edm:object <https://img.example.org/1-thumb.jpg> ;
+    edm:isShownBy <https://img.example.org/1-full.jpg> .
+<urn:agg:2> a ore:Aggregation ; edm:aggregatedCHO ex:cho2 ;
+    edm:isShownBy <https://img.example.org/2-full.jpg> .
+"""
+
+
+@pytest.fixture
+def objects_client(settings):
+    from fake_endpoint import FakeSparqlEndpoint
+
+    g = Graph().parse(data=OBJECTS, format="turtle")
+    registry = ProfileRegistry.from_data(
+        {
+            "profiles": [
+                {
+                    "name": "main",
+                    "endpoint": MAIN_ENDPOINT,
+                    "uri_prefixes": [EX],
+                    "display": {
+                        "image_paths": [["^" + EDM_NS + "aggregatedCHO"]],
+                        "image_predicates": [EDM_NS + "object", EDM_NS + "isShownBy"],
+                    },
+                }
+            ]
+        }
+    )
+    app = create_app(
+        settings=settings, registry=registry, transport=FakeSparqlEndpoint(g).transport
+    )
+    with TestClient(app) as c:
+        yield c
+
+
+def test_object_nodes_carry_their_image_for_the_details_panel(objects_client):
+    data = graph_json(objects_client, uri=EX + "person").json()
+
+    # the first image predicate wins (edm:object, the thumbnail) ...
+    assert node(data, EX + "cho1")["thumbnail"] == "https://img.example.org/1-thumb.jpg"
+    # ... else the next one (edm:isShownBy)
+    assert node(data, EX + "cho2")["thumbnail"] == "https://img.example.org/2-full.jpg"
+    # no image: no field; other classes are not looked up
+    assert "thumbnail" not in node(data, EX + "cho3")
+    assert "thumbnail" not in node(data, EX + "person")
+
+
+def test_thumbnail_classes_can_be_switched_off(settings):
+    from fake_endpoint import FakeSparqlEndpoint
+
+    g = Graph().parse(data=OBJECTS, format="turtle")
+    registry = ProfileRegistry.from_data(
+        {
+            "profiles": [
+                {
+                    "name": "main",
+                    "endpoint": MAIN_ENDPOINT,
+                    "uri_prefixes": [EX],
+                    "display": {
+                        "image_paths": [["^" + EDM_NS + "aggregatedCHO"]],
+                        "image_predicates": [EDM_NS + "object"],
+                        "graph_thumbnail_classes": [],
+                    },
+                }
+            ]
+        }
+    )
+    app = create_app(
+        settings=settings, registry=registry, transport=FakeSparqlEndpoint(g).transport
+    )
+    with TestClient(app) as c:
+        data = graph_json(c, uri=EX + "person").json()
+    assert not any("thumbnail" in n for n in nodes(data))
+
+
+def test_image_predicate_order_decides_not_the_row_order(settings):
+    from fake_endpoint import FakeSparqlEndpoint
+
+    g = Graph().parse(data=OBJECTS, format="turtle")
+    registry = ProfileRegistry.from_data(
+        {
+            "profiles": [
+                {
+                    "name": "main",
+                    "endpoint": MAIN_ENDPOINT,
+                    "uri_prefixes": [EX],
+                    "display": {
+                        "image_paths": [["^" + EDM_NS + "aggregatedCHO"]],
+                        # full image first this time
+                        "image_predicates": [EDM_NS + "isShownBy", EDM_NS + "object"],
+                    },
+                }
+            ]
+        }
+    )
+    app = create_app(
+        settings=settings, registry=registry, transport=FakeSparqlEndpoint(g).transport
+    )
+    with TestClient(app) as c:
+        data = graph_json(c, uri=EX + "person").json()
+    assert node(data, EX + "cho1")["thumbnail"] == "https://img.example.org/1-full.jpg"

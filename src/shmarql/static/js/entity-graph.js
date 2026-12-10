@@ -477,9 +477,25 @@
         return element;
     }
 
+    // The resource's image (edm:ProvidedCHO by default), linked to the full image.
+    function addThumbnail(url, label) {
+        if (!/^https?:\/\//i.test(url || '')) return;
+        var link = add(info, 'a', null, 'entity-graph-thumbnail');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        var image = add(link, 'img');
+        image.alt = label || '';
+        image.loading = 'lazy';
+        image.referrerPolicy = 'no-referrer';
+        image.onerror = function () { link.remove(); };
+        image.src = url;
+    }
+
     function showInfo(node) {
         var data = node.data();
         info.textContent = '';
+        if (data.thumbnail) addThumbnail(data.thumbnail, data.label);
         add(info, 'p', text['kind_' + data.kind], 'entity-graph-kind');
         add(info, 'p', data.kind === 'literal' ? data.value : data.label, 'entity-graph-label');
         if (data.uri || data.node) add(info, 'p', data.uri || data.node, 'entity-graph-uri');

@@ -1,3 +1,11 @@
+# 2026-12-10
+
+## Added
+
+- Graph view: selecting an object (by default an `edm:ProvidedCHO`, set with
+  `graph_thumbnail_classes`) shows its image in the details panel, found like the entity
+  page's images (`image_predicates`, `image_paths`).
+
 # 2026-12-08
 
 ## Added

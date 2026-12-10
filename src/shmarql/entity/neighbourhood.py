@@ -395,7 +395,17 @@ async def _finish(source: EntitySource, result: dict, styles, preferred_lang) ->
         source.get_labels_for_uris([d["uri"] for d in uri_nodes if not d["label"]], preferred_lang),
         source.get_types_for_uris([d["uri"] for d in uri_nodes if not d["types"]]),
     )
-    return complete_labels(result, labels, types, source.settings, styles)
+    result = complete_labels(result, labels, types, source.settings, styles)
+    # Images for the details panel, for resources of graph_thumbnail_classes (after the
+    # type lookup above, which fills in the classes of neighbours).
+    wanted = set(source.settings.graph_thumbnail_classes)
+    with_image = [d for d in uri_nodes if wanted & {t["uri"] for t in d["types"]}]
+    if with_image:
+        thumbnails = await source.get_thumbnails_for_uris([d["uri"] for d in with_image])
+        for data in with_image:
+            if data["uri"] in thumbnails:
+                data["thumbnail"] = thumbnails[data["uri"]]
+    return result
 
 
 async def build_predicate_page(
