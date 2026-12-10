@@ -701,3 +701,13 @@
 @media (prefers-reduced-motion: reduce) {
     .ldview .entity-graph-hourglass { animation: none; }
 }
+
+.ldview .entity-graph-thumbnail { display: block; margin-bottom: 0.6rem; }
+.ldview .entity-graph-thumbnail img {
+    display: block;
+    max-width: 100%;
+    max-height: 14rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: #ffffff;
+}

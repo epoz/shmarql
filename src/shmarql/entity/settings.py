@@ -400,6 +400,11 @@ class DisplaySettings:
     # Edge labels (property names): "hover" shows them for the hovered or selected node's
     # edges only, "always" on every edge.
     graph_edge_labels: str = "hover"
+    # Resources of these classes show their image (found like the entity page's images,
+    # through image_predicates and image_paths) in the graph's details panel.
+    graph_thumbnail_classes: list[str] = field(
+        default_factory=lambda: ["http://www.europeana.eu/schemas/edm/ProvidedCHO"]
+    )
     # YAML file with the node colours and legend labels per class, IRI and IRI prefix
     # (see entity/graph_styles.py); relative paths are resolved against the profiles file.
     # Empty: the built-in DDB-EDM styles (entity/graph-styles.edm.yaml).
