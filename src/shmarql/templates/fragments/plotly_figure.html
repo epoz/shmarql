@@ -1,0 +1,7 @@
+{% if label %}<div class="shmarql-label">{{ label }}</div>{% endif %}
+<figure class="lodeon-visualization">
+    <div class="lodeon-visualization-plot" id="{{ plot_id }}"></div>
+</figure>
+<script>
+    Plotly.newPlot('{{ plot_id }}', {{ figure.data | tojson }}, {{ figure.layout | tojson }}, {{ figure.config | tojson }});
+</script>

@@ -55,6 +55,20 @@ $(function() {
       $shell.append(html);
       $block.empty();
       $block.append($shell);
+      // Execute scripts in the inserted HTML (e.g. the Plotly.newPlot call of a
+      // plotly figure returned for a query with a chart view directive).
+      $shell.find("script").each(function () {
+        const s = this;
+        const newScript = document.createElement("script");
+        if (s.src) {
+          newScript.src = s.src;
+          newScript.async = false;
+        } else {
+          newScript.textContent = s.textContent;
+        }
+        document.body.appendChild(newScript);
+        document.body.removeChild(newScript);
+      });
       destroyEditor();
     }
 

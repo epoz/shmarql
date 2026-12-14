@@ -1,3 +1,11 @@
+# 2026-12-14
+
+## Changed
+
+- Bring back thge support for # shmarql-* comments in the sparql queries to generate charts quickly. 
+  Supported in both the query and docs views.
+
+ 
 # 2026-12-08
 
 ## Added

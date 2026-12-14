@@ -230,27 +230,72 @@
     );
   }
 
+  // A query with a chart view directive (``# shmarql-view: barchart`` or
+  // ``# shmarql-view: piechart``) or a ``# shmarql-label:`` comment is executed
+  // by the /shmarql/fragments/sparql endpoint, which returns the plotly figure
+  // HTML (for chart views) or the results table with the label above it.
+  function hasChartDirective(query) {
+    return (
+      /#\s*shmarql-view:\s*(barchart|piechart)/.test(query) ||
+      /#\s*shmarql-label\s*:/.test(query)
+    );
+  }
+
+  function renderHtml(html) {
+    resultsEl.innerHTML = html;
+    // Execute scripts in the inserted HTML (e.g. the Plotly.newPlot call).
+    const scripts = resultsEl.querySelectorAll("script");
+    scripts.forEach((script) => {
+      const newScript = document.createElement("script");
+      if (script.src) {
+        newScript.src = script.src;
+        newScript.async = false;
+      } else {
+        newScript.textContent = script.textContent;
+      }
+      document.body.appendChild(newScript);
+      document.body.removeChild(newScript);
+    });
+  }
+
   async function runQuery() {
     const query = editor.getValue();
     updateUrl();
     runButton.disabled = true;
     statusEl.textContent = i18n.running;
     const started = performance.now();
+    const chartDirective = hasChartDirective(query);
     try {
-      const response = await fetch(endpoint(), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          Accept: "application/sparql-results+json, text/turtle;q=0.9, */*;q=0.1",
-        },
-        body: new URLSearchParams({ query }).toString(),
-      });
+      let response;
+      if (chartDirective) {
+        const params = new URLSearchParams({ query });
+        if (selected) params.set("profile", selected.key);
+        response = await fetch("/shmarql/fragments/sparql", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: params.toString(),
+        });
+      } else {
+        response = await fetch(endpoint(), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Accept: "application/sparql-results+json, text/turtle;q=0.9, */*;q=0.1",
+          },
+          body: new URLSearchParams({ query }).toString(),
+        });
+      }
       const contentType = response.headers.get("content-type") || "";
       const text = await response.text();
       const seconds = ((performance.now() - started) / 1000).toFixed(2);
       if (!response.ok) {
         statusEl.textContent = "HTTP " + response.status + " · " + seconds + "s";
         renderError(text || response.statusText);
+        return;
+      }
+      if (chartDirective) {
+        statusEl.textContent = seconds + "s";
+        renderHtml(text);
         return;
       }
       if (contentType.includes("json")) {

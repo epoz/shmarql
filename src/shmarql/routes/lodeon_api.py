@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import uuid
 from typing import Any
 from urllib.parse import urlencode
 
@@ -20,6 +21,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from ..entity.uri_utils import shorten_uri
+from ..plotly_node import build_plotly_figure, build_plotly_node_spec
 from ..profiles import Profile
 from ..sparql_client import SparqlError
 from ..web import get_state, render
@@ -59,6 +61,30 @@ async def sparql_fragment(request: Request, query: str = Form(...), profile: str
             {"message": str(exc)},
             status_code=exc.status_code,
         )
+    # A query with a chart view directive (``# shmarql-view: barchart`` or
+    # ``# shmarql-view: piechart``) renders a plotly figure instead of a table.
+    # The directive comment lines are kept in the query (they are legal SPARQL
+    # comments and are passed on to the triplestore unchanged).
+    from ..plotly_node import parse_query_directives
+
+    label = (parse_query_directives(query).get("label") or [None])[0]
+    spec = build_plotly_node_spec(query)
+    if spec is not None:
+        try:
+            figure = build_plotly_figure(spec, results)
+        except (TypeError, ValueError) as exc:
+            return render(
+                request,
+                "fragments/sparql_error.html",
+                {"message": f"Chart Error: {exc}"},
+                status_code=500,
+            )
+        plot_id = f"lodeon-plot-{uuid.uuid4().hex[:8]}"
+        return render(
+            request,
+            "fragments/plotly_figure.html",
+            {"figure": figure, "plot_id": plot_id, "label": label},
+        )
     display = state.display_for(target)
     return render(
         request,
@@ -71,6 +97,7 @@ async def sparql_fragment(request: Request, query: str = Form(...), profile: str
             # query editor results and the /spo graph browser.
             "spo_links": True,
             "spo_href": lambda position, value: state.spo_href(position, value, target),
+            "label": label,
         },
     )
 
