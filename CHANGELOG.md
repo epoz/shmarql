@@ -1,3 +1,11 @@
+# 2026-12-16
+
+## Changed
+
+- On the `/spo` graph browser, the default browse query now also fetches the labels of the                                                                                               │
+  entities in the subject (`?s`) position, and renders them one per line inside the subject                                                                                              │
+  cell, the same way the object (`?o`) labels are shown in the object cell.
+
 # 2026-12-14
 
 ## Changed

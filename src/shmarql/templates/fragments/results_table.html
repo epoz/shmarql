@@ -31,7 +31,7 @@
 {%- set vars = results.head.vars if results.head and results.head.vars else [] -%}
 {%- set ordered = namespace(cols=[]) -%}
 {%- for v in vars -%}
-    {%- if v != "label" -%}
+    {%- if v != "label" and v != "s_label" -%}
         {%- set _ = ordered.cols.append(v) -%}
     {%- endif -%}
 {%- endfor -%}
@@ -43,9 +43,10 @@
     <tbody>
     {%- for row in results.results.bindings %}
         {%- set labels = row.get("labels") or ([row.get("label")] if row.get("label") else []) %}
+        {%- set s_labels = row.get("s_labels") or ([row.get("s_label")] if row.get("s_label") else []) %}
         <tr>
             <td class="rownum">{{ loop.index }}</td>
-            {%- for v in columns %}<td>{{ cell(row.get(v), v) }}{% if v == "o" %}{% for label in labels %}<br />{{ cell(label, "label") }}{% endfor %}{% endif %}</td>{%- endfor %}
+            {%- for v in columns %}<td>{{ cell(row.get(v), v) }}{% if v == "s" %}{% for label in s_labels %}<br />{{ cell(label, "label") }}{% endfor %}{% endif %}{% if v == "o" %}{% for label in labels %}<br />{{ cell(label, "label") }}{% endfor %}{% endif %}</td>{%- endfor %}
         </tr>
     {%- endfor %}
     </tbody>

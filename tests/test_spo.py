@@ -145,8 +145,11 @@ def test_spo_page_rolls_up_labels_for_the_same_spo(client):
     # the (nightwatch, creator, rembrandt) triple carries two labels: one row, not two
     assert r.text.count("<tr>") == 2  # the header row and the single merged data row
     row = r.text.split("</tr>")[1]
-    # both labels are rendered together, one per line in the object column
-    assert row.count("<br />") == 2
+    # the subject's label and both object labels are rendered together, one per line in their cells
+    assert row.count("<br />") == 3
+    # the subject label is rendered in the subject cell, after the subject itself
+    assert row.index("nightwatch") < row.index("The Night Watch")
+    # both object labels are rendered together, one per line in the object column
     assert row.index("Rembrandt") < row.index("Rembrandt van Rijn")
 
 
@@ -205,6 +208,18 @@ def test_spo_object_label_is_rendered_in_the_object_cell(client, endpoint):
     assert row.index(SASKIA) < row.index("Saskia van Uylenburgh")
 
 
+def test_spo_subject_label_is_rendered_in_the_subject_cell(client, endpoint):
+    # the label of the ?s item is rendered inside the subject cell, after the subject itself
+    r = spo(client, s=REMBRANDT, o=SASKIA)
+    assert r.status_code == 200
+    assert "Rembrandt" in r.text
+    row = r.text.split("</tr>")[1]
+    # the subject iri comes before its label in the subject cell
+    assert row.index(REMBRANDT) < row.index("Rembrandt")
+    # and the object label is still rendered in the object cell
+    assert row.index(SASKIA) < row.index("Saskia van Uylenburgh")
+
+
 def test_spo_unknown_profile_falls_back_to_default(client, endpoint):
     # like the entity viewer, an unknown profile name falls back to the default profile
     assert spo(client, profile="doesnotexist").status_code == 200
@@ -239,7 +254,7 @@ def test_spo_profile_param_selects_backend(client, endpoint):
 
 def test_build_spo_query_without_filters():
     assert build_spo_query() == (
-        "SELECT ?s ?p ?o ?label\n"
+        "SELECT ?s ?p ?o ?label ?s_label\n"
         "WHERE {\n"
         "  ?s ?p ?o .\n"
         "  OPTIONAL { ?o <http://www.w3.org/2004/02/skos/core#prefLabel> ?label }\n"
@@ -250,6 +265,14 @@ def test_build_spo_query_without_filters():
         "  OPTIONAL { ?o <https://schema.org/name> ?label }\n"
         "  OPTIONAL { ?o <http://xmlns.com/foaf/0.1/name> ?label }\n"
         "  OPTIONAL { ?o <http://www.w3.org/2004/02/skos/core#altLabel> ?label }\n"
+        "  OPTIONAL { ?s <http://www.w3.org/2004/02/skos/core#prefLabel> ?s_label }\n"
+        "  OPTIONAL { ?s <http://www.w3.org/2000/01/rdf-schema#label> ?s_label }\n"
+        "  OPTIONAL { ?s <http://purl.org/dc/terms/title> ?s_label }\n"
+        "  OPTIONAL { ?s <http://purl.org/dc/elements/1.1/title> ?s_label }\n"
+        "  OPTIONAL { ?s <http://schema.org/name> ?s_label }\n"
+        "  OPTIONAL { ?s <https://schema.org/name> ?s_label }\n"
+        "  OPTIONAL { ?s <http://xmlns.com/foaf/0.1/name> ?s_label }\n"
+        "  OPTIONAL { ?s <http://www.w3.org/2004/02/skos/core#altLabel> ?s_label }\n"
         "}\n"
         "LIMIT 999\n"
     )
@@ -257,7 +280,7 @@ def test_build_spo_query_without_filters():
 
 def test_build_spo_query_adds_one_filter_per_position():
     assert build_spo_query(s=REMBRANDT, p="http://schema.org/knows", o=SASKIA) == (
-        "SELECT ?s ?p ?o ?label\n"
+        "SELECT ?s ?p ?o ?label ?s_label\n"
         "WHERE {\n"
         "  ?s ?p ?o .\n"
         f"  FILTER(?s = <{REMBRANDT}>)\n"
@@ -271,6 +294,14 @@ def test_build_spo_query_adds_one_filter_per_position():
         "  OPTIONAL { ?o <https://schema.org/name> ?label }\n"
         "  OPTIONAL { ?o <http://xmlns.com/foaf/0.1/name> ?label }\n"
         "  OPTIONAL { ?o <http://www.w3.org/2004/02/skos/core#altLabel> ?label }\n"
+        "  OPTIONAL { ?s <http://www.w3.org/2004/02/skos/core#prefLabel> ?s_label }\n"
+        "  OPTIONAL { ?s <http://www.w3.org/2000/01/rdf-schema#label> ?s_label }\n"
+        "  OPTIONAL { ?s <http://purl.org/dc/terms/title> ?s_label }\n"
+        "  OPTIONAL { ?s <http://purl.org/dc/elements/1.1/title> ?s_label }\n"
+        "  OPTIONAL { ?s <http://schema.org/name> ?s_label }\n"
+        "  OPTIONAL { ?s <https://schema.org/name> ?s_label }\n"
+        "  OPTIONAL { ?s <http://xmlns.com/foaf/0.1/name> ?s_label }\n"
+        "  OPTIONAL { ?s <http://www.w3.org/2004/02/skos/core#altLabel> ?s_label }\n"
         "}\n"
         "LIMIT 999\n"
     )
@@ -282,9 +313,11 @@ def test_build_spo_query_adds_the_object_label_optional():
     )
     assert f"FILTER(?o = <{SASKIA}>)" in query
     assert "OPTIONAL { ?o <http://www.w3.org/2000/01/rdf-schema#label> ?label }" in query
+    # the subject label is fetched with the same label predicates
+    assert "OPTIONAL { ?s <http://www.w3.org/2000/01/rdf-schema#label> ?s_label }" in query
     # no optional is added when no label predicates are configured
     assert build_spo_query(label_predicates=[]) == (
-        "SELECT ?s ?p ?o ?label\nWHERE {\n  ?s ?p ?o .\n}\nLIMIT 999\n"
+        "SELECT ?s ?p ?o ?label ?s_label\nWHERE {\n  ?s ?p ?o .\n}\nLIMIT 999\n"
     )
 
 

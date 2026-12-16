@@ -106,17 +106,19 @@ def render_browse_query(template: str, s: str = "", p: str = "", o: str = "") ->
 def build_spo_query(
     s: str = "", p: str = "", o: str = "", label_predicates: Sequence[str] | None = None
 ) -> str:
-    """Build the browse query: a BGP ``?s ?p ?o`` with one FILTER per provided position, plus an
-    OPTIONAL join that fetches the label of the object (``?o``) when it has one."""
+    """Build the browse query: a BGP ``?s ?p ?o`` with one FILTER per provided position, plus
+    OPTIONAL joins that fetch the labels of the subject (``?s``) and the object (``?o``) when they
+    have one."""
     filters = _position_filters(s, p, o)
     if label_predicates is None:
         label_preds = list(DEFAULT_LABEL_PREDICATES)
     else:
         label_preds = [lp for lp in label_predicates if lp]
-    lines = ["SELECT ?s ?p ?o ?label", "WHERE {"]
+    lines = ["SELECT ?s ?p ?o ?label ?s_label", "WHERE {"]
     lines.append("  ?s ?p ?o .")
     lines.extend(f"  {filter_}" for filter_ in filters)
     lines.extend(f"  OPTIONAL {{ ?o <{lp}> ?label }}" for lp in label_preds)
+    lines.extend(f"  OPTIONAL {{ ?s <{lp}> ?s_label }}" for lp in label_preds)
     lines.append("}")
     lines.append("LIMIT 999")
     return "\n".join(lines) + "\n"
@@ -132,12 +134,27 @@ def _term_key(binding: dict | None) -> tuple[str, str, str]:
     )
 
 
+def _dedup_terms(rows: list[dict], var: str) -> list[dict]:
+    """The bindings of ``var`` across ``rows``, deduplicated by term identity, in order of appearance."""
+    seen: set[tuple[str, str, str]] = set()
+    out: list[dict] = []
+    for row in rows:
+        binding = row.get(var)
+        if not binding:
+            continue
+        key = _term_key(binding)
+        if key not in seen:
+            seen.add(key)
+            out.append(binding)
+    return out
+
+
 def _merge_spo_rows(results: dict) -> list[dict]:
     """Collapse browse result rows onto the unique (s, p, o) triples they carry.
 
     The browse query OPTIONAL-joins one variable per label predicate, so a single (s, p, o) can be
     bound to several labels. The labels are rolled up into a single row that lists them one per line
-    in the object column, instead of repeating the triple once per label.
+    in the subject and object columns, instead of repeating the triple once per label.
     """
     bindings = ((results or {}).get("results") or {}).get("bindings") or []
     groups: dict[tuple, list[dict]] = {}
@@ -152,7 +169,10 @@ def _merge_spo_rows(results: dict) -> list[dict]:
     for key in order:
         group = groups[key]
         row = dict(group[0])
-        row["labels"] = [r["label"] for r in group if r.get("label")]
+        # Rows are the cross-product of the subject and object label joins, so each distinct label
+        # repeats once per label of the other position; keep them once, in order of first appearance.
+        row["labels"] = _dedup_terms(group, "label")
+        row["s_labels"] = _dedup_terms(group, "s_label")
         rows.append(row)
     return rows
 
