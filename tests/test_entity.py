@@ -373,6 +373,15 @@ def test_process_subject_unit():
     assert next(r for r in rows if r["predicate"] == "http://x/n")["is_numeric"]
 
 
+def test_process_subject_foaf_thumbnail_is_an_image():
+    s = DisplaySettings()
+    g = Graph()
+    subj = URIRef("http://x/s")
+    g.add((subj, URIRef("http://xmlns.com/foaf/0.1/thumbnail"), URIRef("http://x/thumb.jpg")))
+    data = process_subject(subj, g, s, is_main_subject=True, id_uri="http://x/s")
+    assert [i["url"] for i in data["images"]] == ["http://x/thumb.jpg"]
+
+
 def test_group_predicates_orders_configured_groups_first():
     rows = [{"predicate": "http://z"}, {"predicate": "http://a"}, {"predicate": "http://g1"}]
     groups = group_predicates(rows, [["http://g1"]])
