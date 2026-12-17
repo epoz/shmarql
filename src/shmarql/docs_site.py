@@ -48,7 +48,7 @@ class NavItem:
 class DocsSite:
     def __init__(self, root: Path):
         self.root = Path(root)
-        self._title_cache: dict[Path, tuple[float, str]] = {}
+        self._title_cache: dict[Path, tuple[float, str, int | None]] = {}  # mtime, title, nav_order
 
     @property
     def exists(self) -> bool:
@@ -187,6 +187,7 @@ class DocsSite:
         if cached and cached[0] == mtime:
             return cached[1]
         fallback = path.stem if path.name not in INDEX_NAMES else path.parent.name or "Home"
+        order = None
         try:
             if path.suffix == ".ipynb":
                 nb = load_notebook(path)
@@ -194,10 +195,23 @@ class DocsSite:
             else:
                 meta, body = extract_front_matter(path.read_text(encoding="utf-8"))
                 title = markdown_title(meta, body, fallback.replace("-", " ").replace("_", " "))
+                order = meta.get("nav_order")
         except (OSError, UnicodeDecodeError, ValueError):
             title = fallback
-        self._title_cache[path] = (mtime, title)
+        if not isinstance(order, int) or isinstance(order, bool):
+            order = None  # only an integer nav_order counts
+        self._title_cache[path] = (mtime, title, order)
         return title
+
+    def _nav_key(self, entry: Path) -> tuple:
+        """Entries with front matter ``nav_order`` (a folder: in its index) first, by that number."""
+        page = self._index_of(entry) if entry.is_dir() else entry
+        if page is not None and page.suffix == ".md":
+            self.title_of(page)
+            cached = self._title_cache.get(page)
+            if cached and cached[2] is not None:
+                return (0, cached[2], 0, entry.name.lower())
+        return (1, 0, entry.is_dir(), entry.name.lower())
 
     def url_of(self, path: Path) -> str:
         rel = path.resolve().relative_to(self.root.resolve()).as_posix()
@@ -249,7 +263,7 @@ class DocsSite:
     def _nav_dir(self, directory: Path) -> list[NavItem]:
         items: list[NavItem] = []
         try:
-            entries = sorted(directory.iterdir(), key=lambda p: (p.is_dir(), p.name.lower()))
+            entries = sorted(directory.iterdir(), key=self._nav_key)
         except OSError:
             return items
         for entry in entries:
