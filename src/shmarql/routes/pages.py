@@ -399,6 +399,7 @@ async def entity_page(
     request: Request,
     uri: str = Query(""),
     profile: str = Query(""),
+    view: str = Query(""),
     format: str = Query(""),  # noqa: A002 - mirrors ldview's ?format= parameter
 ):
     if site_login_required(request) and not authenticated(request):
@@ -415,6 +416,12 @@ async def entity_page(
 
     display = state.display_for(target)
     source = EntitySource(state.client, target, display)
+
+    # Which tab the entity page opens on: ?view=table|graph overrides the profile's
+    # default_entity_view setting. Anything else falls back to the configured default.
+    entity_view = view.strip().lower() or display.default_entity_view
+    if entity_view not in ("table", "graph"):
+        entity_view = display.default_entity_view
     try:
         graph = await source.get_rdf_for_uri(uri)
     except ValueError as exc:
@@ -449,6 +456,7 @@ async def entity_page(
     view.update(
         {
             "profile": target.public_dict(target is state.registry.default),
+            "entity_view": entity_view,
             "uri_href": lambda u: state.entity_href(u, target),
             "shorten_uri": lambda u: shorten_uri(u, display.namespaces),
             "skolem_pattern": display.skolem_uri_pattern,

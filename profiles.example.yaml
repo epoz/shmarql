@@ -22,6 +22,7 @@ profiles:
       # Wikidata has no blank nodes and times out on the complex default query
       construct_query: "CONSTRUCT { {subject_uris} ?p ?o . } WHERE { {subject_uris} ?p ?o . }"
       show_inverse_relations: false
+      default_entity_view: graph   # open the /entity page on the Graph tab by default
     # Optional, for the story editor at /lodeon/:
     # sparnatural: sparnatural/wikidata.ttl   # Sparnatural (SHACL) config enabling the
     #                                         # visual query builder; relative to this file

@@ -298,10 +298,10 @@
                             "total_limit": _('graph.total_limit', max=settings.graph_max_total_nodes)
                         } %}
                         <div class="entity-view-tabs" role="tablist">
-                            <button type="button" class="entity-view-tab active" data-view="table" role="tab" aria-selected="true">{{ _('graph.tab_table') }}</button>
-                            <button type="button" class="entity-view-tab" data-view="graph" role="tab" aria-selected="false">{{ _('graph.tab_graph') }}</button>
+                            <button type="button" class="entity-view-tab{% if entity_view == 'table' %} active{% endif %}" data-view="table" role="tab"{% if entity_view == 'table' %} aria-selected="true"{% else %} aria-selected="false"{% endif %}>{{ _('graph.tab_table') }}</button>
+                            <button type="button" class="entity-view-tab{% if entity_view == 'graph' %} active{% endif %}" data-view="graph" role="tab"{% if entity_view == 'graph' %} aria-selected="true"{% else %} aria-selected="false"{% endif %}>{{ _('graph.tab_graph') }}</button>
                         </div>
-                        <div id="entity-graph-view" class="entity-graph-view" hidden data-graph-url="{{ graph_url }}" data-max-total-nodes="{{ settings.graph_max_total_nodes }}" data-edge-labels="{{ settings.graph_edge_labels }}" data-text='{{ graph_text|tojson }}'>
+                        <div id="entity-graph-view" class="entity-graph-view"{% if entity_view != 'graph' %} hidden{% endif %} data-graph-url="{{ graph_url }}" data-max-total-nodes="{{ settings.graph_max_total_nodes }}" data-edge-labels="{{ settings.graph_edge_labels }}" data-text='{{ graph_text|tojson }}'>
                             <div class="entity-graph-toolbar">
                                 <label><input type="checkbox" id="graph-show-blank"> {{ _('graph.show_blank') }}</label>
                                 <label><input type="checkbox" id="graph-show-literals" checked> {{ _('graph.show_literals') }}</label>
@@ -329,7 +329,7 @@
                         </div>
                     {% endif %}
 
-                    <div data-table-part>
+                    <div data-table-part{% if entity_view == 'graph' %} hidden{% endif %}>
                         {{ render_predicate_table(main_subject.predicate_groups) }}
                     </div>
                 </div>
@@ -338,7 +338,7 @@
             {# Toon andere URI subjects #}
             {% for subject in subjects[1:] %}
                 {% if not subject.is_blank %}
-                    <div class="blank-node" data-table-part>
+                    <div class="blank-node" data-table-part{% if entity_view == 'graph' %} hidden{% endif %}>
                         <div class="uri-line">
                             <h3>
                                 <a href="{{ uri_href(subject.subject) }}" class="uri-object">&lt;{{ subject.subject|zwsp }}&gt;</a>
@@ -368,7 +368,7 @@
             {# Toon blank nodes #}
             {% set blank_node_subjects = subjects[1:]|selectattr('is_blank')|list %}
             {% if blank_node_subjects %}
-                <div class="blank-nodes-section" data-table-part>
+                <div class="blank-nodes-section" data-table-part{% if entity_view == 'graph' %} hidden{% endif %}>
                 {% for subject in blank_node_subjects %}
                     <div class="blank-node" id="{{ subject.anchor }}">
                         <div class="uri-line">
@@ -390,10 +390,10 @@
             {% endif %}
 
             {% if inverse_relations %}
-                <h2 class="inverse-relations-heading" data-table-part>{{ _('inverse_relations.heading') }}</h2>
+                <h2 class="inverse-relations-heading" data-table-part{% if entity_view == 'graph' %} hidden{% endif %}>{{ _('inverse_relations.heading') }}</h2>
             {% endif %}
             {% for _key, data in inverse_relations.items() %}
-                <div class="blank-node inverse-relation-box" data-table-part>
+                <div class="blank-node inverse-relation-box" data-table-part{% if entity_view == 'graph' %} hidden{% endif %}>
                     <h3><span class="predicate-chain-context">[ .. ] → {% for hop in data.via_chain %}<span class="predicate"><a href="{{ uri_href(hop.pred) }}" class="predicate-link"><span class="prefix">{{ hop.pred_short.prefix }}</span><span class="local">{{ hop.pred_short.local|camel_wbr }}</span></a></span> :: {% endfor %}<span class="predicate"><a href="{{ uri_href(data.final_pred) }}" class="predicate-link"><span class="prefix">{{ data.final_pred_short.prefix }}</span><span class="local">{{ data.final_pred_short.local|camel_wbr }}</span></a></span> → {% if main_subject.main_label %}{{ main_subject.main_label }}{% else %}&lt;{{ query_uri|zwsp }}&gt;{% endif %}</span></h3>
                     <div class="inverse-subjects-flow">
                         {% for subject in data.subjects %}

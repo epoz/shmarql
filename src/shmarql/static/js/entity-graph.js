@@ -623,5 +623,7 @@
         limitStatus(initialData);
     });
 
-    if (location.hash === '#graph') showView('graph', false);
+    // Open the graph tab when the URL hash says so (?…&#graph), or when the page was
+    // rendered with the graph view as the default (the server hid the table parts).
+    if (location.hash === '#graph' || !view.hidden) showView('graph', false);
 })();

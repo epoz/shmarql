@@ -371,6 +371,9 @@ class DisplaySettings:
     fetch_coordinates: bool = True
     # Entity graph view: the "Graph" tab on the entity page (served by /entity/graph.json).
     show_graph_view: bool = True
+    # Which tab the /entity page opens on by default: "table" or "graph".
+    # Overridable per request with the ``?view=table|graph`` query parameter.
+    default_entity_view: str = "table"
     # Predicates of the edges that start or end at the entity; empty means all of them.
     # Edges inside a blank-node subtree follow the edge that leads into the subtree.
     graph_include_predicates: list[str] = field(default_factory=list)
@@ -417,5 +420,9 @@ class DisplaySettings:
                 raise ValueError(f"Unknown entity display setting: {key!r}")
             if key == "namespaces" and isinstance(value, dict):
                 value = {**self.namespaces, **value}
+            if key == "default_entity_view" and value not in ("table", "graph"):
+                raise ValueError(
+                    f"default_entity_view must be 'table' or 'graph', got: {value!r}"
+                )
             changes[key] = value
         return dataclasses.replace(self, **changes)

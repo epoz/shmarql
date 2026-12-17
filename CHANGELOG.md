@@ -1,5 +1,13 @@
 # 2026-12-16
 
+## Added
+
+- The `/entity` page can open on the **Graph** tab by default with the new
+  `default_entity_view` display setting (`table` or `graph`), configurable globally or
+  per profile under the `display:` mapping. A single request can override it with
+  `?view=table` or `?view=graph` on the `/entity` URI; without any configuration the
+  page keeps opening on the table tab.
+
 ## Changed
 
 - On the `/spo` graph browser, the default browse query now also fetches the labels of the                                                                                               │

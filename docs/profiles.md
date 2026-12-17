@@ -64,7 +64,8 @@ The `display` mappings accept the settings of
 `src/shmarql/entity/settings.py` (ported from ldview), e.g. `namespaces`,
 `label_predicates`, `description_predicates`, `image_predicates`,
 `coordinate_paths`, `predicate_groups`, `construct_query`, `browse_query`,
-`skolem_uri_pattern`, `max_inverse_subjects`, `show_inverse_relations`, `fetch_images`.
+`skolem_uri_pattern`, `max_inverse_subjects`, `show_inverse_relations`, `fetch_images`,
+`default_entity_view`.
 
 `label_predicates` lists the properties that give a resource's label, in priority order
 (default: `skos:prefLabel`, `rdfs:label`, `dcterms:title`, `dc:title`, `schema:name`,
@@ -106,6 +107,7 @@ The **Graph** tab of the entity page draws the entity's neighbourhood from
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `show_graph_view` | `true` | Show the Graph tab (and serve its JSON) |
+| `default_entity_view` | `table` | Which tab the /entity page opens on by default: `table` or `graph`. Per request it can be overridden with `?view=table` or `?view=graph` on the /entity URI |
 | `graph_include_predicates` | `[]` (all) | Predicates of the edges that start or end at the entity; edges inside a blank-node subtree follow the edge into the subtree |
 | `graph_exclude_predicates` | `rdf:type` and the image predicates | Never drawn as edges, at any depth; types are shown on the nodes |
 | `graph_include_inverse` | `true` | Also draw incoming links (directly or through one or two blank nodes) |

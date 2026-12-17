@@ -1,14 +1,16 @@
 from urllib.parse import quote
 
+import pytest
 from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.namespace import RDFS
 
+from shmarql.config import Settings
 from shmarql.entity.settings import DisplaySettings
 from shmarql.entity.uri_utils import parse_wkt_geometry, shorten_uri
 from shmarql.entity.view import group_predicates, process_subject
 from shmarql.profiles import profile_key
 
-from conftest import MAIN_ENDPOINT, OTHER_ENDPOINT
+from conftest import FIXTURES, MAIN_ENDPOINT, OTHER_ENDPOINT
 from fake_endpoint import FakeSparqlEndpoint
 
 REMBRANDT = "http://example.org/rembrandt"
@@ -287,6 +289,71 @@ def test_per_profile_display_overrides(settings, registry, endpoint):
         html = entity(c).text
     assert "inverse-relations-heading" not in html
     assert '<span class="prefix">sch:</span>' in html
+
+
+def _tab_state(html):
+    table_active = '<button type="button" class="entity-view-tab active" data-view="table"' in html
+    graph_active = '<button type="button" class="entity-view-tab active" data-view="graph"' in html
+    graph_visible = '<div id="entity-graph-view" class="entity-graph-view" data-graph-url=' in html
+    table_hidden = '<div data-table-part hidden>' in html
+    return table_active, graph_active, graph_visible, table_hidden
+
+
+def test_entity_view_defaults_to_table(client):
+    """Without config the /entity page opens on the table tab."""
+    html = entity(client).text
+    table_active, graph_active, graph_visible, table_hidden = _tab_state(html)
+    assert table_active and not graph_active
+    assert not graph_visible and not table_hidden
+
+
+def test_entity_view_query_parameter_overrides(client):
+    """?view=graph opens the graph tab, ?view=table the table tab."""
+    graph_html = entity(client, params={"view": "graph"}).text
+    table_active, graph_active, graph_visible, table_hidden = _tab_state(graph_html)
+    assert graph_active and not table_active
+    assert graph_visible and table_hidden
+
+    table_html = entity(client, params={"view": "table"}).text
+    table_active, graph_active, graph_visible, table_hidden = _tab_state(table_html)
+    assert table_active and not graph_active
+    assert not graph_visible and not table_hidden
+
+
+def test_entity_view_unknown_parameter_falls_back_to_default(client):
+    """An unsupported ?view= value falls back to the configured default (table)."""
+    html = entity(client, params={"view": "bogus"}).text
+    table_active, graph_active, _, _ = _tab_state(html)
+    assert table_active and not graph_active
+
+
+def test_default_entity_view_setting_opens_graph_tab(settings, registry, endpoint):
+    """The profile's display.default_entity_view=graph opens the graph tab by default,
+    overridable per request with ?view=table."""
+    registry.display["default_entity_view"] = "graph"
+    from fastapi.testclient import TestClient
+
+    from shmarql.main import create_app
+
+    app = create_app(settings, registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        html = entity(c).text
+        table_html = entity(c, params={"view": "table"}).text
+    table_active, graph_active, graph_visible, table_hidden = _tab_state(html)
+    assert graph_active and not table_active
+    assert graph_visible and table_hidden
+    table_active, graph_active, graph_visible, table_hidden = _tab_state(table_html)
+    assert table_active and not graph_active
+    assert not graph_visible and not table_hidden
+
+
+def test_default_entity_view_setting_must_be_valid(registry):
+    """A display.default_entity_view other than table|graph is rejected."""
+    registry.display["default_entity_view"] = "map"
+    from shmarql.main import create_app
+
+    with pytest.raises(ValueError, match="default_entity_view"):
+        create_app(Settings(_env_file=None, site_title="x", docs_path=FIXTURES / "docs"), registry)
 
 
 # -- unit tests ------------------------------------------------------------------------------
