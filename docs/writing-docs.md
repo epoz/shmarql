@@ -50,6 +50,31 @@ access: public
 Public pages — and the media files they reference — are served without a login;
 all other pages redirect to the login page.
 
+## Hiding layout parts
+
+A documentation page can opt out of parts of its layout by listing them in the
+`hide` key of its YAML front matter:
+
+```yaml
+---
+hide:
+  - toc
+  - doc-toc
+---
+```
+
+The supported items are:
+
+| Item | Hides |
+|---|---|
+| `toc` | the left-hand navigation sidebar (`docs-nav`) |
+| `doc-toc` | the right-hand table of contents (`docs-toc`) |
+
+The page is still rendered and reachable, it just drops those layout parts. The
+`hide` key may also be written as a single string (`hide: toc`) or a mapping
+(`hide: { toc: true }`), and can carry other items later to hide further layout
+parts.
+
 The usual extensions are available: tables, footnotes, definition lists,
 `attr_list`, `md_in_html`, syntax highlighting, task lists and the
 `pymdownx.blocks` admonitions, details and tabs:

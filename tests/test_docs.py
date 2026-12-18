@@ -1,3 +1,6 @@
+import json
+import shutil
+
 from fastapi.testclient import TestClient
 
 from shmarql.docs_site import DocsSite
@@ -29,6 +32,73 @@ def test_navigation_sidebar(client):
     assert '<a href="#install">Install</a>' in r.text
 
 
+def test_hide_toc_omits_navigation_sidebar(settings, registry, endpoint, tmp_path):
+    """Front matter ``hide: [toc]`` drops the left-hand ``docs-nav`` sidebar."""
+    docs = tmp_path / "docs"
+    shutil.copytree(FIXTURES / "docs", docs)
+    (docs / "hidden.md").write_text(
+        "---\nhide:\n  - toc\n---\n# Hidden\n", encoding="utf-8"
+    )
+    settings.docs_path = docs
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        r = c.get("/hidden")
+        assert r.status_code == 200
+        assert 'class="docs-nav"' not in r.text
+        # the page itself is still rendered
+        assert '<h1 id="hidden">Hidden' in r.text
+        # a page without the front matter keeps the sidebar
+        assert 'class="docs-nav"' in c.get("/guide/setup").text
+
+
+def test_hide_toc_accepts_notebook(settings, registry, endpoint, tmp_path):
+    """A notebook with top-level ``hide: [toc]`` drops the sidebar too."""
+    docs = tmp_path / "docs"
+    shutil.copytree(FIXTURES / "docs", docs)
+    (docs / "hidden.ipynb").write_text(
+        json.dumps({"hide": ["toc"], "cells": [], "metadata": {}}), encoding="utf-8"
+    )
+    settings.docs_path = docs
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        r = c.get("/hidden")
+        assert r.status_code == 200
+        assert 'class="docs-nav"' not in r.text
+
+
+def test_hide_toc_accepts_single_string_and_mapping(settings, registry, endpoint, tmp_path):
+    """``hide`` may be a single string or a mapping as well."""
+    docs = tmp_path / "docs"
+    shutil.copytree(FIXTURES / "docs", docs)
+    (docs / "a.md").write_text("---\nhide: toc\n---\n# A\n", encoding="utf-8")
+    (docs / "b.md").write_text("---\nhide:\n  toc: true\n---\n# B\n", encoding="utf-8")
+    settings.docs_path = docs
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        assert 'class="docs-nav"' not in c.get("/a").text
+        assert 'class="docs-nav"' not in c.get("/b").text
+
+
+def test_hide_doc_toc_omits_right_toc(settings, registry, endpoint, tmp_path):
+    """Front matter ``hide: [doc-toc]`` drops the right-hand ``docs-toc`` pane."""
+    docs = tmp_path / "docs"
+    shutil.copytree(FIXTURES / "docs", docs)
+    (docs / "hidden.md").write_text(
+        "---\nhide:\n  - doc-toc\n---\n# Hidden\n\n## One\n\n## Two\n",
+        encoding="utf-8",
+    )
+    settings.docs_path = docs
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        r = c.get("/hidden")
+        assert r.status_code == 200
+        assert 'class="docs-toc"' not in r.text
+        # the left-hand navigation sidebar is still shown
+        assert 'class="docs-nav"' in r.text
+        # a page without the front matter keeps the right-hand TOC
+        assert 'class="docs-toc"' in c.get("/guide/setup").text
+
+
 def test_navigation_tree_is_collapsible(client):
     r = client.get("/")
     assert r.status_code == 200
@@ -54,6 +124,17 @@ def test_navigation_tree_opens_current_path_for_deep_pages(client):
     r = client.get("/story/demo/")
     assert r.status_code == 200
     assert '<li class="nav-section open">' in r.text
+
+
+def test_hides_helper():
+    """RenderedPage.hides reads the ``hide`` front matter."""
+    page = MarkdownRenderer().render("---\nhide:\n  - toc\n  - doc-toc\n---\n# X\n")
+    assert page.hides("toc") is True
+    assert page.hides("doc-toc") is True
+    assert page.hides("nav") is False
+    page = MarkdownRenderer().render("# X\n")
+    assert page.hides("toc") is False
+    assert page.hides("doc-toc") is False
 
 
 def test_docs_site_nav_opens_current_path():

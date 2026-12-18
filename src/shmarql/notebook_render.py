@@ -197,10 +197,19 @@ class NotebookRenderer:
         nb = load_notebook(path)
         markdown = self.markdown if self.markdown is not None else MarkdownRenderer()
         html, toc = render_notebook_html(nb, markdown)
+        meta = {}
+        if isinstance(nb, dict):
+            # A notebook carries its ``hide`` front matter in a top-level key,
+            # like the ``access`` key (or in its metadata).
+            hide = nb.get("hide")
+            if hide is None and isinstance(nb.get("metadata"), dict):
+                hide = nb["metadata"].get("hide")
+            if hide is not None:
+                meta["hide"] = hide
         return RenderedPage(
             html=html,
             title=notebook_title(nb, fallback=path.stem),
-            meta={},
+            meta=meta,
             toc=toc,
             is_datastory=False,
             head="",

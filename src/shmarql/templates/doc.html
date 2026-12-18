@@ -42,13 +42,13 @@
 
 {% block content %}
 <div class="docs-layout">
-    {% if nav %}
+    {% if nav and not page.hides("toc") %}
     <aside class="docs-nav">{{ render_nav(nav) }}</aside>
     {% endif %}
     <article class="docs-content{% if page.is_datastory %} datastory{% endif %}">
         {{ page.html|safe }}
     </article>
-    {% if page.toc and (page.toc|length > 1 or page.toc[0].children) %}
+    {% if page.toc and (page.toc|length > 1 or page.toc[0].children) and not page.hides("doc-toc") %}
     <aside class="docs-toc">{{ render_toc(page.toc) }}</aside>
     {% endif %}
 </div>

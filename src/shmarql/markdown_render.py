@@ -264,6 +264,30 @@ class RenderedPage:
     is_datastory: bool = False
     head: str = ""
 
+    def hides(self, name: str) -> bool:
+        """Whether the page's front matter ``hide`` list contains ``name``.
+
+        ``hide`` may be a single string, a list of strings, or a mapping with
+        ``true``/``false`` values, mirroring Material for MkDocs.  Currently the
+        ``toc`` key hides the left-hand documentation navigation sidebar.
+        """
+        return _hidden(self.meta, name)
+
+
+def _hidden(meta: dict[str, Any], name: str) -> bool:
+    """Whether front matter ``hide`` (string, list or mapping) names ``name``."""
+    value = meta.get("hide")
+    if isinstance(value, str):
+        return value.strip().lower() == name
+    if isinstance(value, list):
+        return any(isinstance(v, str) and v.strip().lower() == name for v in value)
+    if isinstance(value, dict):
+        return bool(value.get(name))
+    return False
+
+
+_H1 = re.compile(r"^#\s+(.+?)\s*#*\s*$", re.MULTILINE)
+
 
 _H1 = re.compile(r"^#\s+(.+?)\s*#*\s*$", re.MULTILINE)
 
