@@ -258,6 +258,7 @@ class DisplaySettings:
     image_predicates: list[str] = field(
         default_factory=lambda: [
             "http://xmlns.com/foaf/0.1/depiction",
+            "http://xmlns.com/foaf/0.1/thumbnail",
             "http://schema.org/image",
             "https://schema.org/image",
             "http://schema.org/thumbnailUrl",
