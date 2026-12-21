@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     # --- Documentation ---------------------------------------------------------
     # Directory containing the Markdown documentation rendered off the root URL.
     docs_path: Path = Path("docs")
+    # Optional YAML file mapping shortcode names to Python callables ("module:attr"
+    # import strings), e.g. ``fig: shmarql.shortcodes:fig``. Shortcodes written as
+    # ``{{% name args %}}`` in documentation are expanded by the callable.
+    shortcodes_path: Path = Path("shortcodes.yaml")
 
     # --- LODEON data stories ---------------------------------------------------
     # Optional YAML file overriding the bundled LODEON renderer configuration

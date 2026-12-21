@@ -50,6 +50,35 @@ access: public
 Public pages — and the media files they reference — are served without a login;
 all other pages redirect to the login page.
 
+## Shortcodes
+
+Shortcodes let a page call a Python function from the Markdown source. They are
+written with Hugo-style delimiters: `{{% name args %}}` (Markdown/raw) or
+`{{< name args >}}` (HTML). A shortcode is only expanded when its name is
+registered in the `SHORTCODES_PATH` YAML file; otherwise it is left as-is.
+
+```yaml
+# shortcodes.yaml
+# name: import string of a Python callable ("module:attr" or "module.attr")
+fig: shmarql.shortcodes:fig
+```
+
+```markdown
+{{% fig assets/pic.png %}}
+{{% fig assets/pic.png caption="A caption" %}}
+```
+
+The callable is invoked as `func(*positional, **named)` with the positional and
+`key=value` arguments written in the tag; a paired shortcode (`{{% name %}}…{{% /name %}}`)
+also receives its inner content as a `content` keyword argument. The returned
+string is inserted into the Markdown source, so it can be Markdown or raw HTML.
+
+```markdown
+{{% badge "ready" color="green" %}}
+
+{{% wrap %}}some **bold** text{{% /wrap %}}
+```
+
 ## Hiding layout parts
 
 A documentation page can opt out of parts of its layout by listing them in the

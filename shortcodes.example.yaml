@@ -1,0 +1,11 @@
+# Shortcode engine: map shortcode names ({{% name args %}} in documentation) to
+# Python callables. Each value is an import string ("module:attr" or "module.attr")
+# that is resolved to a function and called as func(*positional, **named).
+# A paired shortcode {{% name %}}...{{% /name %}} also passes its inner content
+# as a `content` keyword argument.
+
+# Built-in image shortcode (renders a Markdown image or an HTML figure).
+fig: shmarql.shortcodes:fig
+
+# Example user-provided shortcode (a function in your own package):
+# badge: mypackage.shortcodes:badge

@@ -19,6 +19,7 @@ take precedence. See `.env.example` for a template.
 | `REDIS_HOST` | – | Redis instance used to cache SPARQL query results (e.g. the entity viewer's CONSTRUCT and inverse/label lookups); when empty, no caching backend is used |
 | `CACHE_TTL` | `300` | Time to live of cached query results, in seconds |
 | `DOCS_PATH` | `docs` | Directory with the Markdown documentation |
+| `SHORTCODES_PATH` | `shortcodes.yaml` | YAML file mapping [shortcode](writing-docs.md#shortcodes) names to Python callables ("module:attr" import strings) |
 | `LODEON_CONFIG_PATH` | – | YAML overriding the LODEON renderer configuration |
 | `LODEON_ASSETS_PATH` | – | Directory replacing the bundled LODEON browser assets |
 | `LODEON_EDITOR_ENABLED` | `1` | Serve the [story editor](datastories.md#writing-stories-in-the-editor) at `/lodeon/` |

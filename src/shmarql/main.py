@@ -20,6 +20,7 @@ from .entity.settings import DisplaySettings
 from .lodeon import StoryRenderer
 from .markdown_render import MarkdownRenderer
 from .notebook_render import NotebookRenderer
+from .shortcodes import ShortcodeRegistry
 from .profiles import ProfileRegistry
 from .routes import auth, lodeon_api, lodeon_editor, pages, sparql
 from .sparql_client import SparqlClient
@@ -77,7 +78,10 @@ def create_app(
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
-    markdown_renderer = MarkdownRenderer(StoryRenderer(settings.lodeon_config_path))
+    shortcodes = ShortcodeRegistry.from_yaml(settings.shortcodes_path)
+    markdown_renderer = MarkdownRenderer(
+        StoryRenderer(settings.lodeon_config_path), shortcodes=shortcodes
+    )
     app.state.shmarql = AppState(
         settings=settings,
         registry=registry,

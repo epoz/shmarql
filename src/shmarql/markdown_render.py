@@ -15,6 +15,7 @@ from markdown.treeprocessors import Treeprocessor
 from pymdownx.superfences import fence_code_format
 
 from .lodeon import StoryRenderer, extract_front_matter, is_datastory
+from .shortcodes import ShortcodeRegistry
 
 # Fence name -> CSS class of the <pre> shell; matches LODEON's mkdocs.yml so that
 # the LODEON browser runtime (runtime.js) can find and hydrate the blocks.
@@ -289,9 +290,6 @@ def _hidden(meta: dict[str, Any], name: str) -> bool:
 _H1 = re.compile(r"^#\s+(.+?)\s*#*\s*$", re.MULTILINE)
 
 
-_H1 = re.compile(r"^#\s+(.+?)\s*#*\s*$", re.MULTILINE)
-
-
 def markdown_title(meta: dict[str, Any], body: str, fallback: str = "") -> str:
     title = meta.get("title")
     if isinstance(title, str) and title.strip():
@@ -301,8 +299,13 @@ def markdown_title(meta: dict[str, Any], body: str, fallback: str = "") -> str:
 
 
 class MarkdownRenderer:
-    def __init__(self, story_renderer: StoryRenderer | None = None):
+    def __init__(
+        self,
+        story_renderer: StoryRenderer | None = None,
+        shortcodes: ShortcodeRegistry | None = None,
+    ):
         self.story_renderer = story_renderer or StoryRenderer()
+        self.shortcodes = shortcodes or ShortcodeRegistry()
 
     def render(self, text: str, fallback_title: str = "") -> RenderedPage:
         meta, body = extract_front_matter(text)
@@ -311,6 +314,7 @@ class MarkdownRenderer:
         if story:
             body = self.story_renderer.preprocess(body)
             head = self.story_renderer.head_metadata(meta)
+        body = self.shortcodes.render(body)
         extensions, configs = _extensions()
         md = markdown.Markdown(extensions=extensions, extension_configs=configs)
         html = md.convert(body)

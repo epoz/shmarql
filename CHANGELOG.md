@@ -1,3 +1,10 @@
+# 2026-12-21
+
+## Added
+
+- Add Hugo-style shortcodes feature to Markdown pages
+
+
 # 2026-12-16
 
 ## Added
