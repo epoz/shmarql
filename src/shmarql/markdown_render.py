@@ -270,7 +270,8 @@ class RenderedPage:
 
         ``hide`` may be a single string, a list of strings, or a mapping with
         ``true``/``false`` values, mirroring Material for MkDocs.  Currently the
-        ``toc`` key hides the left-hand documentation navigation sidebar.
+        ``toc`` key hides the left-hand documentation navigation sidebar, and
+        ``fromindex`` hides the page from that sidebar's tree altogether.
         """
         return _hidden(self.meta, name)
 

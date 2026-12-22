@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .lodeon import extract_front_matter
-from .markdown_render import markdown_title
+from .markdown_render import _hidden, markdown_title
 from .notebook_render import load_notebook, notebook_title
 
 log = logging.getLogger("shmarql.docs")
@@ -203,6 +203,27 @@ class DocsSite:
         self._title_cache[path] = (mtime, title, order)
         return title
 
+    def _hidden_from_index(self, path: Path) -> bool:
+        """Whether the ``hide`` front matter of the page at ``path`` names ``fromindex``.
+
+        ``hide`` may be a single string, a list of strings, or a mapping with
+        ``true``/``false`` values, mirroring Material for MkDocs.  A page hidden
+        ``fromindex`` is still rendered and reachable, it just does not show up
+        in the left-hand documentation navigation tree.
+        """
+        try:
+            if path.suffix == ".ipynb":
+                nb = load_notebook(path)
+                hide = nb.get("hide")
+                if hide is None and isinstance(nb.get("metadata"), dict):
+                    hide = nb["metadata"].get("hide")
+                meta = {"hide": hide} if hide is not None else {}
+            else:
+                meta, _body = extract_front_matter(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            return False
+        return _hidden(meta, "fromindex")
+
     def _nav_key(self, entry: Path) -> tuple:
         """Entries with front matter ``nav_order`` (a folder: in its index) first, by that number."""
         page = self._index_of(entry) if entry.is_dir() else entry
@@ -273,7 +294,11 @@ class DocsSite:
                 if entry.name in INDEX_NAMES and directory != self.root:
                     continue  # represented by the section itself
                 if entry.name in INDEX_NAMES:
+                    if self._hidden_from_index(entry):
+                        continue
                     items.insert(0, NavItem(self.title_of(entry), "/"))
+                    continue
+                if self._hidden_from_index(entry):
                     continue
                 items.append(NavItem(self.title_of(entry), self.url_of(entry)))
             elif entry.is_dir():
@@ -281,6 +306,8 @@ class DocsSite:
                 children = self._nav_dir(entry)
                 if not index and not children:
                     continue
+                if index is not None and self._hidden_from_index(index):
+                    continue  # the section's own page is hidden from the index
                 title = self.title_of(index) if index else entry.name.replace("-", " ")
                 url = self.url_of(index) if index else ""
                 items.append(NavItem(title, url, children, is_section=True))

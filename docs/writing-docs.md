@@ -98,8 +98,11 @@ The supported items are:
 |---|---|
 | `toc` | the left-hand navigation sidebar (`docs-nav`) |
 | `doc-toc` | the right-hand table of contents (`docs-toc`) |
+| `fromindex` | the page itself from the left-hand navigation sidebar (`docs-nav`) |
 
-The page is still rendered and reachable, it just drops those layout parts. The
+The page is still rendered and reachable, it just drops those layout parts. A page
+hidden `fromindex` is still rendered and reachable; it simply does not appear in
+ the left-hand navigation tree. The
 `hide` key may also be written as a single string (`hide: toc`) or a mapping
 (`hide: { toc: true }`), and can carry other items later to hide further layout
 parts.

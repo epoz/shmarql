@@ -79,6 +79,75 @@ def test_hide_toc_accepts_single_string_and_mapping(settings, registry, endpoint
         assert 'class="docs-nav"' not in c.get("/b").text
 
 
+def test_hide_fromindex_omits_page_from_navigation(settings, registry, endpoint, tmp_path):
+    """Front matter ``hide: [fromindex]`` drops the page from the left-hand ``docs-nav`` tree,
+    while the page itself is still rendered and reachable."""
+    docs = tmp_path / "docs"
+    shutil.copytree(FIXTURES / "docs", docs)
+    (docs / "hidden.md").write_text(
+        "---\nhide:\n  - fromindex\n---\n# Hidden\n", encoding="utf-8"
+    )
+    settings.docs_path = docs
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        # the page is still served ...
+        r = c.get("/hidden")
+        assert r.status_code == 200
+        assert '<h1 id="hidden">Hidden' in r.text
+        # ... but it does not appear in the navigation sidebar on other pages
+        assert '<a href="/hidden">Hidden</a>' not in c.get("/").text
+        assert '<a href="/hidden">Hidden</a>' not in c.get("/guide/setup").text
+
+
+def test_hide_fromindex_accepts_single_string_and_mapping(settings, registry, endpoint, tmp_path):
+    """``hide: fromindex`` and ``hide: { fromindex: true }`` hide a page too."""
+    docs = tmp_path / "docs"
+    shutil.copytree(FIXTURES / "docs", docs)
+    (docs / "a.md").write_text("---\nhide: fromindex\n---\n# A\n", encoding="utf-8")
+    (docs / "b.md").write_text("---\nhide:\n  fromindex: true\n---\n# B\n", encoding="utf-8")
+    settings.docs_path = docs
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        assert '<a href="/a">A</a>' not in c.get("/").text
+        assert '<a href="/b">B</a>' not in c.get("/").text
+        assert '<h1 id="a">A' in c.get("/a").text
+        assert '<h1 id="b">B' in c.get("/b").text
+
+
+def test_hide_fromindex_accepts_notebook(settings, registry, endpoint, tmp_path):
+    """A notebook with top-level ``hide: [fromindex]`` is dropped from the tree too."""
+    docs = tmp_path / "docs"
+    shutil.copytree(FIXTURES / "docs", docs)
+    (docs / "hidden.ipynb").write_text(
+        json.dumps({"hide": ["fromindex"], "cells": [], "metadata": {"name": "Hidden"}}),
+        encoding="utf-8",
+    )
+    settings.docs_path = docs
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        assert '<a href="/hidden">Hidden</a>' not in c.get("/").text
+        assert r'class="docs-nav"' in c.get("/guide/setup").text
+
+
+def test_hide_fromindex_hides_directory_section(settings, registry, endpoint, tmp_path):
+    """A directory whose index page is hidden ``fromindex`` drops its whole section."""
+    docs = tmp_path / "docs"
+    shutil.copytree(FIXTURES / "docs", docs)
+    (docs / "secret").mkdir()
+    (docs / "secret" / "index.md").write_text(
+        "---\nhide:\n  - fromindex\n---\n# Secret\n\n## One\n", encoding="utf-8"
+    )
+    (docs / "secret" / "deep.md").write_text("# Deep\n", encoding="utf-8")
+    settings.docs_path = docs
+    app = create_app(settings=settings, registry=registry, transport=endpoint.transport)
+    with TestClient(app) as c:
+        assert '<a href="/secret/">Secret</a>' not in c.get("/").text
+        assert '<a href="/secret/deep">Deep</a>' not in c.get("/").text
+        # the pages are still reachable
+        assert '<h1 id="secret">Secret' in c.get("/secret/").text
+        assert '<h1 id="deep">Deep' in c.get("/secret/deep").text
+
+
 def test_hide_doc_toc_omits_right_toc(settings, registry, endpoint, tmp_path):
     """Front matter ``hide: [doc-toc]`` drops the right-hand ``docs-toc`` pane."""
     docs = tmp_path / "docs"
