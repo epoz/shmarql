@@ -1,3 +1,11 @@
+# 2026-12-29
+
+## Added
+
+- MCP support
+
+- Add Oauth and tokens for MCPs
+
 # 2026-12-21
 
 ## Added

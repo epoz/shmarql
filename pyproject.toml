@@ -1,6 +1,6 @@
 [project]
 name = "shmarql"
-version = "1.0"
+version = "1.1"
 description = "A Linked Data publishing platform for semantic web professionals in a hurry."
 readme = "README.md"
 authors = [{ name = "Etienne Posthumus", email = "eposthumus@gmail.com" }]
