@@ -1,6 +1,6 @@
 [project]
 name = "shmarql"
-version = "0.73"
+version = "1.0"
 description = "A Linked Data publishing platform for semantic web professionals in a hurry."
 readme = "README.md"
 authors = [{ name = "Etienne Posthumus", email = "eposthumus@gmail.com" }]
@@ -8,7 +8,7 @@ license = "MIT"
 requires-python = ">=3.11"
 keywords = ["SPARQL", "RDF", "Linked Data", "FastAPI"]
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi[mcp,standard]>=0.169.1",
     "uvicorn[standard]>=0.30",
     "httpx>=0.27",
     "jinja2>=3.1",

@@ -100,6 +100,19 @@ class Settings(BaseSettings):
     # Maximum size of a Preview/Publish upload (story plus media assets), in MB.
     lodeon_max_upload_mb: int = 100
 
+    # --- Personal access tokens and the OAuth authorization server ---------------
+    # Public base URL of the OAuth 2.1 authorization server: it is the "issuer" of the
+    # RFC 8414 metadata and the prefix of the endpoint URLs. When empty, SITE_URI is
+    # used, falling back to host:port (useful for local development and tests).
+    oauth_base_url: str = ""
+    # Whether the Tokens page (personal access tokens) and the OAuth authorization
+    # server are served. Projects that don't want the feature can disable it.
+    oauth_enabled: bool = True
+    # Scope of the OAuth access tokens and the MCP calls they protect. A project
+    # sets this to its own scope (e.g. "iconclass"); the MCP server verifier and the
+    # registered clients all use it.
+    oauth_scope: str = "shmarql"
+
     # --- Entity viewer ---------------------------------------------------------
     # Preferred language for labels, descriptions and UI strings when the
     # browser's Accept-Language header gives no supported match.

@@ -20,10 +20,12 @@ from .entity.settings import DisplaySettings
 from .lodeon import StoryRenderer
 from .markdown_render import MarkdownRenderer
 from .notebook_render import NotebookRenderer
+from .oauth import ShmarqlOAuthProvider, create_oauth_router
 from .shortcodes import ShortcodeRegistry
 from .profiles import ProfileRegistry
-from .routes import auth, lodeon_api, lodeon_editor, pages, sparql
+from .routes import auth, lodeon_api, lodeon_editor, pages, sparql, tokens as tokens_page
 from .sparql_client import SparqlClient
+from .tokens import Tokens
 from .web import EDITOR_DIR, STATIC_DIR, AppState, create_templates
 
 log = logging.getLogger("shmarql")
@@ -82,6 +84,12 @@ def create_app(
     markdown_renderer = MarkdownRenderer(
         StoryRenderer(settings.lodeon_config_path), shortcodes=shortcodes
     )
+    # The token store and the OAuth authorization server / MCP token verifier, on the
+    # admin database (``users_db_path``). Projects protect their MCP tools with the
+    # ``oauth`` provider: ``mcp = app.mcp(auth=app.state.shmarql.oauth)``.
+    tokens = Tokens(settings)
+    oauth_base = settings.oauth_base_url or settings.site_uri or f"http://{settings.host}:{settings.port}"
+    oauth = ShmarqlOAuthProvider(tokens, oauth_base, scope=settings.oauth_scope)
     app.state.shmarql = AppState(
         settings=settings,
         registry=registry,
@@ -91,6 +99,8 @@ def create_app(
         notebook=NotebookRenderer(markdown_renderer),
         display=DisplaySettings().merged(registry.display),
         http=http,
+        tokens=tokens,
+        oauth=oauth,
     )
     app.state.templates = create_templates()
 
@@ -127,6 +137,10 @@ def create_app(
         if not has_editor_users(settings):
             log.info("LODEON editor: add editor users to enable publishing stories")
     app.include_router(pages.router)
+    # The Tokens page and the OAuth authorization server, before the docs catch-all.
+    if settings.oauth_enabled:
+        app.include_router(tokens_page.router)
+        app.include_router(create_oauth_router(oauth, oauth_base))
     # The documentation catch-all must come last.
     app.add_api_route("/", pages.docs_page, methods=["GET"], include_in_schema=False)
     app.add_api_route("/{path:path}", pages.docs_page, methods=["GET"], include_in_schema=False)

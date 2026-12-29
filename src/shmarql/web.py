@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
 import httpx
@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
 from . import __version__
+from .auth import User, user_from_bearer
 from .config import Settings
 from .docs_site import DocsSite
 from .entity.i18n import preferred_language, translator
@@ -22,6 +23,10 @@ from .markdown_render import MarkdownRenderer
 from .notebook_render import NotebookRenderer
 from .profiles import Profile, ProfileRegistry
 from .sparql_client import SparqlClient
+
+if TYPE_CHECKING:
+    from .oauth import ShmarqlOAuthProvider
+    from .tokens import Tokens
 
 PACKAGE_DIR = Path(__file__).parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -41,6 +46,10 @@ class AppState:
     display: DisplaySettings
     # General-purpose HTTP client (e.g. embed metadata lookups for the editor).
     http: httpx.AsyncClient
+    # The token store of the admin database (personal access tokens + OAuth records).
+    tokens: "Tokens" | None = None
+    # The OAuth authorization server / MCP token verifier, for ``app.mcp(auth=...)``.
+    oauth: "ShmarqlOAuthProvider" | None = None
 
     def display_for(self, profile: Profile) -> DisplaySettings:
         return self.display.merged(profile.display)
@@ -81,6 +90,20 @@ class AppState:
 
 def get_state(request: Request) -> AppState:
     return request.app.state.shmarql
+
+
+def current_user(request: Request) -> User | None:
+    """The editor user of the bearer token or ``access_token`` cookie, if any.
+
+    Mirrors the login handling of the IC server: the browser session carries the
+    access token in an ``access_token`` cookie, API clients send it as a bearer
+    header.
+    """
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer":
+        token = request.cookies.get("access_token", "")
+    settings = get_state(request).settings
+    return user_from_bearer(settings.secret_key, token.strip(), settings.users_db_path)
 
 
 # -- Jinja filters (from ldview) -------------------------------------------------------------

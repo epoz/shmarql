@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Tokens – {{ site_title }}{% endblock %}
+
+{% block content %}
+<div class="login-page">
+    <h1>Tokens</h1>
+    <p>
+        A token lets an application call this server's MCP tools as you, sent as an
+        <code>Authorization: Bearer &lt;token&gt;</code> header. The secret is shown once,
+        below; store it somewhere safe.
+    </p>
+
+    <form method="post" action="/tokens/generate" data-token-form class="auth-form auth-form-login">
+        <label class="auth-field" for="label">
+            <span class="auth-label">Label (what is it for?)</span>
+            <input id="label" name="label" type="text" maxlength="80" placeholder="e.g. Claude Desktop" />
+        </label>
+        <label class="auth-field" for="expiry_days">
+            <span class="auth-label">Expires in days (optional)</span>
+            <input id="expiry_days" name="expiry_days" type="number" min="1" placeholder="never" />
+        </label>
+        <button type="submit" class="auth-button">New token</button>
+    </form>
+    <p data-new-secret role="status"></p>
+    <p data-message role="status"></p>
+
+    <h2>Your tokens</h2>
+    {% if tokens %}
+    <table>
+        <thead>
+            <tr><th>Label</th><th>Created</th><th>Expires</th><th>Last used</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for token in tokens %}
+            <tr>
+                <td>{{ token.label or '—' }}</td>
+                <td>{{ token.created_at[:10] }}</td>
+                <td>{{ token.expires_at[:10] if token.expires_at else 'never' }}</td>
+                <td>{{ token.last_used_at[:10] if token.last_used_at else '—' }}</td>
+                <td>
+                    <form method="post" action="/tokens/{{ token.id }}/delete" class="auth-form">
+                        <button type="submit" class="auth-button">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="notice">You have no tokens yet.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelector("form[data-token-form]").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const box = form.parentNode.querySelector("[data-new-secret]");
+    const message = form.parentNode.querySelector("[data-message]");
+    message.textContent = "";
+    try {
+        const response = await fetch(form.action, {
+            method: "POST",
+            body: new URLSearchParams(new FormData(form)),
+        });
+        const answer = await response.json().catch(() => ({}));
+        if (response.ok && answer.secret) {
+            box.textContent = "Your new token: " + answer.secret +
+                " (shown only now; it " +
+                (answer.expires_at ? "expires on " + answer.expires_at.slice(0, 10) + "." : "never expires.") + ")";
+            document.location.reload();
+            return;
+        }
+        box.textContent = "";
+        const detail = typeof answer.detail === "string" ? answer.detail : "";
+        message.textContent = detail || "Alas, something went wrong";
+    } catch {
+        message.textContent = "Alas, the server could not be reached";
+    }
+});
+</script>
+{% endblock %}

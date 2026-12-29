@@ -19,6 +19,7 @@
                 <a href="/spo" class="nav-item">{{ _('menu.spo') }}</a>
                 <a href="/entity" class="nav-item">{{ _('menu.entity') }}</a>
                 {% if has_editor %}<a href="/lodeon/" class="nav-item">{{ _('menu.editor') }}</a>{% endif %}
+                {% if authenticated %}<a href="/tokens" class="nav-item">{{ _('menu.tokens') }}</a>{% endif %}
             </nav>
             {% if auth_enabled and has_editor %}
             <div class="site-header-auth">

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Authorize access – {{ site_title }}{% endblock %}
+
+{% block content %}
+<div class="login-page">
+    <h1>Authorize {{ client_name }}</h1>
+    <p>
+        <strong>{{ username }}</strong>, this application asks to call this server's
+        MCP tools on your behalf{% if scopes %}, with the scope{% if scopes|length > 1 %}s{% endif %}
+        <code>{{ scopes|join(' ') }}</code>{% endif %}.
+    </p>
+    <form method="post" action="/mcp/oauth/consent">
+        <input type="hidden" name="client_id" value="{{ client_id }}">
+        <input type="hidden" name="redirect_uri" value="{{ redirect_uri }}">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        <input type="hidden" name="state" value="{{ state }}">
+        <input type="hidden" name="code_challenge" value="{{ code_challenge }}">
+        <div class="auth-form">
+            <button class="auth-button" name="decision" value="approve">Allow</button>
+            <button class="auth-button" name="decision" value="deny">Deny</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
